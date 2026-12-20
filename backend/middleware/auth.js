@@ -3,12 +3,8 @@ const { ROLES } = require('../config/constants');
 
 // Verify JWT token
 const authMiddleware = async (req, res, next) => {
+  let decoded;
   try {
-    console.log('[Auth] Headers:', {
-      authorization: req.headers.authorization?.substring(0, 30) + '...',
-      hasAuth: !!req.headers.authorization
-    });
-    
     const token = req.headers.authorization?.split(' ')[1];
 
     if (!token) {
@@ -19,16 +15,36 @@ const authMiddleware = async (req, res, next) => {
       });
     }
 
-    const decoded = verifyToken(token);
-    console.log('[Auth] Token verified for user:', decoded.userId, decoded.role);
-    req.user = decoded;
-    next();
+    decoded = verifyToken(token);
   } catch (error) {
     console.error('[Auth] Token verification error:', error.message);
     return res.status(401).json({
       status: 'error',
       message: 'Invalid or expired token'
     });
+  }
+  try {
+    await require('../services/adminMfa').verifySession(decoded);
+    req.user = decoded;
+    next();
+  } catch (error) {
+    console.error('[Auth] Session verification failed:', error.code || error.name);
+    return res.status(error.statusCode || 503).json({
+      status: 'error', message: error.statusCode ? error.message : 'Unable to verify administrator access. Try again later.',
+    });
+  }
+};
+
+const activeAccount = async (req, res, next) => {
+  try {
+    const { QueryTypes } = require('sequelize');
+    const [account] = await require('../config/database').query('SELECT id FROM users WHERE id = :id AND is_active = 1',
+      { replacements: { id: req.user.id || req.user.userId }, type: QueryTypes.SELECT });
+    if (!account) return res.status(403).json({ status: 'error', message: 'Your account has been deactivated' });
+    next();
+  } catch (error) {
+    console.error('Unable to verify active account:', error);
+    return res.status(503).json({ status: 'error', message: 'Unable to verify account access' });
   }
 };
 
@@ -40,11 +56,12 @@ const manufacturerOnly = (req, res, next) => {
       message: 'Access denied. Manufacturers only'
     });
   }
-  next();
+  return activeAccount(req, res, next);
 };
 
 // Check if user is an admin
 const adminOnly = (req, res, next) => {
+  if (req.adminAccess && ['admin', 'staff'].includes(req.user.role)) return next();
   if (req.user.role !== ROLES.ADMIN) {
     return res.status(403).json({
       status: 'error',
@@ -65,6 +82,7 @@ const customerSupportOnly = (req, res, next) => {
 };
 
 const adminOrCustomerSupport = (req, res, next) => {
+  if (req.adminAccess && req.user.role === 'staff') return next();
   if (![ROLES.ADMIN, ROLES.CUSTOMER_SUPPORT].includes(req.user.role)) {
     return res.status(403).json({
       status: 'error',
@@ -87,6 +105,7 @@ const adminOrManufacturer = (req, res, next) => {
 
 module.exports = {
   authMiddleware,
+  activeAccount,
   manufacturerOnly,
   adminOnly,
   customerSupportOnly,

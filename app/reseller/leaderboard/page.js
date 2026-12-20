@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+const privateMoney = (value) => value == null ? 'Private' : `INR ${Number(value).toFixed(2)}`;
+
 export default function LeaderboardPage() {
   const router = useRouter();
   const user = useSelector(state => state.auth.user);
@@ -185,11 +187,11 @@ export default function LeaderboardPage() {
                 <div className="space-y-2 w-full">
                   <div className="flex items-center justify-between px-3 py-2 bg-white dark:bg-gray-800 rounded-lg">
                     <span className="text-sm text-gray-600 dark:text-gray-400">Sales:</span>
-                    <span className="font-bold text-gray-900 dark:text-white">₹{topThree[1]?.total_sales.toFixed(2)}</span>
+                    <span className="font-bold text-gray-900 dark:text-white">{privateMoney(topThree[1]?.total_sales)}</span>
                   </div>
                   <div className="flex items-center justify-between px-3 py-2 bg-white dark:bg-gray-800 rounded-lg">
                     <span className="text-sm text-gray-600 dark:text-gray-400">Earnings:</span>
-                    <span className="font-bold text-green-600 dark:text-green-400">₹{topThree[1]?.total_earnings.toFixed(2)}</span>
+                    <span className="font-bold text-green-600 dark:text-green-400">{privateMoney(topThree[1]?.total_earnings)}</span>
                   </div>
                 </div>
               </div>
@@ -221,11 +223,11 @@ export default function LeaderboardPage() {
                 <div className="space-y-2 w-full">
                   <div className="flex items-center justify-between px-3 py-2 bg-white dark:bg-gray-800 rounded-lg">
                     <span className="text-sm text-gray-600 dark:text-gray-400">Sales:</span>
-                    <span className="font-bold text-gray-900 dark:text-white">₹{topThree[0]?.total_sales.toFixed(2)}</span>
+                    <span className="font-bold text-gray-900 dark:text-white">{privateMoney(topThree[0]?.total_sales)}</span>
                   </div>
                   <div className="flex items-center justify-between px-3 py-2 bg-white dark:bg-gray-800 rounded-lg">
                     <span className="text-sm text-gray-600 dark:text-gray-400">Earnings:</span>
-                    <span className="font-bold text-green-600 dark:text-green-400">₹{topThree[0]?.total_earnings.toFixed(2)}</span>
+                    <span className="font-bold text-green-600 dark:text-green-400">{privateMoney(topThree[0]?.total_earnings)}</span>
                   </div>
                 </div>
               </div>
@@ -257,11 +259,11 @@ export default function LeaderboardPage() {
                 <div className="space-y-2 w-full">
                   <div className="flex items-center justify-between px-3 py-2 bg-white dark:bg-gray-800 rounded-lg">
                     <span className="text-sm text-gray-600 dark:text-gray-400">Sales:</span>
-                    <span className="font-bold text-gray-900 dark:text-white">₹{topThree[2]?.total_sales.toFixed(2)}</span>
+                    <span className="font-bold text-gray-900 dark:text-white">{privateMoney(topThree[2]?.total_sales)}</span>
                   </div>
                   <div className="flex items-center justify-between px-3 py-2 bg-white dark:bg-gray-800 rounded-lg">
                     <span className="text-sm text-gray-600 dark:text-gray-400">Earnings:</span>
-                    <span className="font-bold text-green-600 dark:text-green-400">₹{topThree[2]?.total_earnings.toFixed(2)}</span>
+                    <span className="font-bold text-green-600 dark:text-green-400">{privateMoney(topThree[2]?.total_earnings)}</span>
                   </div>
                 </div>
               </div>
@@ -406,17 +408,17 @@ export default function LeaderboardPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="text-lg font-bold text-gray-900 dark:text-white">
-                          ₹{reseller.total_sales.toFixed(2)}
+                          {privateMoney(reseller.total_sales)}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="text-lg font-bold text-green-600 dark:text-green-400">
-                          ₹{reseller.total_earnings.toFixed(2)}
+                          {privateMoney(reseller.total_earnings)}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                          ₹{reseller.avg_commission_per_order.toFixed(2)}
+                          {privateMoney(reseller.avg_commission_per_order)}
                         </span>
                       </td>
                     </tr>

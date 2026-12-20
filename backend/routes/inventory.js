@@ -58,6 +58,8 @@ router.get('/', authMiddleware, manufacturerOnly, async (req, res) => {
       whereClause[Op.or] = [
         { name: { [Op.like]: `%${search}%` } },
         { sku: { [Op.like]: `%${search}%` } },
+        { brandName: { [Op.like]: `%${search}%` } },
+        { description: { [Op.like]: `%${search}%` } },
       ];
     }
 
@@ -68,6 +70,8 @@ router.get('/', authMiddleware, manufacturerOnly, async (req, res) => {
         'id',
         'name',
         'sku',
+        'brandName',
+        'description',
         'stockQuantity',
         'lowStockThreshold',
         'salesCount',
@@ -101,6 +105,8 @@ router.get('/', authMiddleware, manufacturerOnly, async (req, res) => {
         id: product.id,
         name: product.name,
         sku: product.sku,
+        brandName: product.brandName,
+        description: product.description,
         currentStock: product.stockQuantity,
         availableStock,
         reservedStock: 0, // TODO: Calculate from pending orders

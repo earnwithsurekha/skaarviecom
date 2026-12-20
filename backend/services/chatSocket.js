@@ -39,12 +39,13 @@ const getMessages = async (conversationId) => ChatMessage.findAll({
 });
 
 const initializeChatSocket = (io) => {
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth?.token;
       if (!token) return next(new Error('Authentication required'));
 
       socket.user = verifyToken(token);
+      await require('./adminMfa').verifySession(socket.user);
       return next();
     } catch (error) {
       return next(new Error('Invalid or expired token', { cause: error }));

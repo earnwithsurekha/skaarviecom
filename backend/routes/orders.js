@@ -158,6 +158,7 @@ router.patch('/:id/status', authMiddleware, manufacturerOnly, async (req, res) =
   try {
     const { id } = req.params;
     const { status, notes } = req.body;
+    if (status === 'returned') return res.status(409).json({ status: 'error', message: 'Warehouse receipt must be confirmed by authorised administrators.' });
     const manufacturerId = req.user.manufacturerId;
     const userId = req.user.userId;
 
@@ -189,6 +190,10 @@ router.patch('/:id/status', authMiddleware, manufacturerOnly, async (req, res) =
     }
 
     // Update order status
+    if (status === 'cancelled' && await require('../services/shipping').hasActiveShipment(order.id))
+      return res.status(409).json({ status: 'error', message: 'Reconcile and cancel the carrier shipment first.' });
+    if (order.paymentMethod === 'cashfree' && await require('../services/cashfreePayments').changeStatus(order.id,status,notes,userId))
+      return res.json({ status:'success',message:'Order status updated successfully' });
     await order.update({ orderStatus: status });
 
     // Create status history entry
@@ -222,7 +227,7 @@ router.patch('/:id/status', authMiddleware, manufacturerOnly, async (req, res) =
     });
   } catch (error) {
     console.error('Update order status error:', error);
-    res.status(500).json({
+    res.status(error.statusCode || 500).json({
       status: 'error',
       message: error.message || 'Internal server error'
     });
@@ -262,6 +267,8 @@ router.post('/:id/accept', authMiddleware, manufacturerOnly, async (req, res) =>
       });
     }
 
+    if (order.paymentMethod === 'cashfree' && await require('../services/cashfreePayments').changeStatus(order.id,ORDER_STATUS.PROCESSING,'Order accepted by manufacturer',userId))
+      return res.json({ status:'success',message:'Order accepted successfully' });
     await order.update({ orderStatus: ORDER_STATUS.PROCESSING });
 
     await OrderStatusHistory.create({
@@ -284,7 +291,7 @@ router.post('/:id/accept', authMiddleware, manufacturerOnly, async (req, res) =>
     });
   } catch (error) {
     console.error('Accept order error:', error);
-    res.status(500).json({
+    res.status(error.statusCode || 500).json({
       status: 'error',
       message: error.message || 'Internal server error'
     });
@@ -332,6 +339,8 @@ router.post('/:id/ship', authMiddleware, manufacturerOnly, async (req, res) => {
       });
     }
 
+    if (order.paymentMethod === 'cashfree' && await require('../services/cashfreePayments').changeStatus(order.id,ORDER_STATUS.SHIPPED,notes,userId,{trackingNumber,courierPartner}))
+      return res.json({ status:'success',message:'Order shipped successfully' });
     await order.update({
       orderStatus: ORDER_STATUS.SHIPPED,
       trackingNumber,
@@ -360,7 +369,7 @@ router.post('/:id/ship', authMiddleware, manufacturerOnly, async (req, res) => {
     });
   } catch (error) {
     console.error('Ship order error:', error);
-    res.status(500).json({
+    res.status(error.statusCode || 500).json({
       status: 'error',
       message: error.message || 'Internal server error'
     });
@@ -401,6 +410,8 @@ router.post('/:id/deliver', authMiddleware, manufacturerOnly, async (req, res) =
       });
     }
 
+    if (order.paymentMethod === 'cashfree' && await require('../services/cashfreePayments').changeStatus(order.id,ORDER_STATUS.DELIVERED,notes,userId))
+      return res.json({ status:'success',message:'Order delivered successfully' });
     await order.update({
       orderStatus: ORDER_STATUS.DELIVERED,
       deliveredAt: new Date()
@@ -428,7 +439,7 @@ router.post('/:id/deliver', authMiddleware, manufacturerOnly, async (req, res) =
     });
   } catch (error) {
     console.error('Deliver order error:', error);
-    res.status(500).json({
+    res.status(error.statusCode || 500).json({
       status: 'error',
       message: error.message || 'Internal server error'
     });

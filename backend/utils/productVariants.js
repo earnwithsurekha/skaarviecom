@@ -3,6 +3,9 @@ const REQUIRED_SIZE_CATEGORY_SLUGS = new Set([
   'womens-clothing',
   'kids-clothing',
   'footwear',
+  'mens-footwear',
+  'womens-footwear',
+  'kids-footwear',
 ]);
 
 const normalizePart = (value) => String(value || '').trim();

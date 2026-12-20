@@ -13,11 +13,17 @@ const { sessionTimeoutMiddleware } = require('./middleware/sessionTimeout');
 const { initializeChatSocket } = require('./services/chatSocket');
 
 const app = express();
+if (process.env.TRUST_PRIVATE_PROXY === 'true') app.set('trust proxy', 'loopback, linklocal, uniquelocal');
+app.use(require('./middleware/requestSafety').requestSafety);
+const allowedOrigins = (process.env.CORS_ORIGINS || process.env.SITE_URL || process.env.PUBLIC_URL || '').split(',').map((value) => value.trim()).filter(Boolean);
+const corsOrigin = process.env.NODE_ENV === 'production'
+  ? (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin))
+  : '*';
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
   path: '/api/socket.io',
   cors: {
-    origin: '*',
+    origin: corsOrigin,
     methods: ['GET', 'POST'],
   },
 });
@@ -32,7 +38,7 @@ app.use(helmet({
 
 // CORS - Allow all origins (temporary for development)
 app.use(cors({
-  origin: '*',
+  origin: corsOrigin,
   credentials: false // Must be false when origin is *
 }));
 
@@ -57,8 +63,12 @@ app.use('/api/auth/logout', limiter);
 // app.use('/api/auth/register', registrationLimiter);
 
 // Body parsing middleware
+app.post('/api/payments/cashfree/webhook',express.raw({ type:'application/json',limit:'1mb' }),
+  require('./routes/payments').webhookHandler);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.post('/api/public/client-errors', rateLimit({ windowMs: 60000, limit: 10 }),
+  require('./middleware/requestSafety').clientReport);
 
 // Compression middleware
 app.use(compression());
@@ -88,7 +98,17 @@ app.use('/api/health', require('./routes/health'));
 
 // API Routes
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/payments',require('./routes/payments').router);
+require('./services/cashfreePayments').startReconciliation();
+app.use('/api/admin', require('./middleware/auth').authMiddleware, require('./middleware/adminAccess'));
+app.use('/api/customer', (req, res, next) => {
+  if (!req.headers.authorization) return next();
+  const { authMiddleware, activeAccount } = require('./middleware/auth');
+  return authMiddleware(req, res, () => activeAccount(req, res, next));
+});
 app.use('/api/manufacturers', require('./routes/manufacturers'));
+app.use('/api/seller', require('./routes/sellerDashboard').router);
+app.use('/api/admin/seller', require('./routes/sellerDashboard').adminRouter);
 app.use('/api/products', require('./routes/products'));
 app.use('/api/categories', require('./routes/categories'));
 app.use('/api/orders', require('./routes/orders'));
@@ -100,6 +120,14 @@ app.use('/api/reports', require('./routes/reports'));
 app.use('/api/notifications', require('./routes/notifications'));
 
 // Admin Routes
+app.use('/api/admin/payments',require('./routes/admin/payments'));
+app.use('/api/admin/site', require('./routes/site').adminRouter);
+app.use('/api/admin/shipping', require('./routes/shipping').adminRouter);
+app.use('/api/shipping', require('./routes/shipping').router);
+require('./services/shipping').startTracking();
+app.use('/api/marketing', require('./routes/marketing'));
+require('./services/marketing').startReminders();
+app.use('/api/admin', require('./routes/admin/workspace'));
 app.use('/api/admin/dashboard', require('./routes/admin/dashboard'));
 app.use('/api/admin/products', require('./routes/admin/products'));
 app.use('/api/admin/settings', require('./routes/admin/settings'));
@@ -115,6 +143,9 @@ app.use('/api/admin/reports', require('./routes/admin/reports'));
 app.use('/api/admin/referrals', require('./routes/admin/referrals'));
 app.use('/api/admin/demand-analytics', require('./routes/admin/demand-analytics'));
 app.use('/api/admin/banners', require('./routes/admin/banners'));
+app.use('/api/admin/homepage-sections', require('./routes/admin/homepageSections'));
+app.use('/api/admin/product-reviews', require('./routes/productReviews').adminRouter);
+app.use('/api/admin/replacements', require('./routes/customer/dashboard').adminRouter);
 app.use('/api/admin', require('./routes/admin/reseller-upgrades'));
 
 // Customer Routes
@@ -127,6 +158,9 @@ const { authMiddleware } = require('./middleware/auth');
 app.use('/api/reseller', authMiddleware, require('./routes/reseller'));
 
 // Public Routes (no authentication required)
+app.use('/api/public/delivery', require('./routes/delivery'));
+app.use('/api/public/site', require('./routes/site').publicRouter);
+app.use('/api/public/product-reviews', require('./routes/productReviews').publicRouter);
 app.use('/api/public', require('./routes/public'));
 app.use('/api/track', require('./routes/track'));
 app.use('/api/store', require('./routes/store'));
@@ -135,6 +169,7 @@ app.use('/api/referrals', require('./routes/referrals'));
 // Customer Routes (supports both guest and authenticated)
 app.use('/api/customer', require('./routes/customer/orders'));
 app.use('/api/customer', require('./routes/customer/profile'));
+app.use('/api/customer', require('./routes/customer/dashboard').router);
 
 // 404 handler
 app.use((req, res) => {
@@ -146,7 +181,7 @@ app.use((req, res) => {
 
 // Global error handler
 app.use((err, req, res, next) => {
-  console.error(err.stack);
+  console.error('[Unhandled request error]', JSON.stringify({ requestId: req.requestId, code: err.code || err.name }));
   
   res.status(err.statusCode || 500).json({
     status: 'error',

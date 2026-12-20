@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { sequelize } = require('../models');
 const { v4: uuidv4 } = require('uuid');
+const { authMiddleware } = require('../middleware/auth');
 
 // @route   POST /api/track/referral-click
 // @desc    Track when someone clicks a referral link
@@ -28,9 +29,8 @@ router.post('/referral-click', async (req, res) => {
 
     // Get reseller by code
     const [reseller] = await sequelize.query(`
-      SELECT id FROM resellers
-      WHERE reseller_code = :referralCode
-      AND status = 'active'
+      SELECT r.id FROM resellers r JOIN users u ON u.id = r.user_id
+      WHERE r.reseller_code = :referralCode AND u.is_active = 1
     `, {
       replacements: { referralCode },
       type: sequelize.QueryTypes.SELECT
@@ -108,17 +108,18 @@ router.post('/referral-click', async (req, res) => {
 
 // @route   GET /api/track/click-stats/:referralCode
 // @desc    Get click statistics for a referral code
-// @access  Public (for reseller to view their stats)
-router.get('/click-stats/:referralCode', async (req, res) => {
+// @access  Private (own reseller or admin)
+router.get('/click-stats/:referralCode', authMiddleware, async (req, res) => {
   try {
     const { referralCode } = req.params;
 
     // Get reseller by code
     const [reseller] = await sequelize.query(`
-      SELECT id FROM resellers
-      WHERE reseller_code = :referralCode
+      SELECT r.id FROM resellers r JOIN users u ON u.id = r.user_id
+      WHERE r.reseller_code = :referralCode AND u.is_active = 1
+      ${req.user.role === 'admin' ? '' : 'AND r.user_id = :userId'}
     `, {
-      replacements: { referralCode },
+      replacements: { referralCode, userId: req.user.id || req.user.userId },
       type: sequelize.QueryTypes.SELECT
     });
 
@@ -128,6 +129,7 @@ router.get('/click-stats/:referralCode', async (req, res) => {
         message: 'Invalid referral code'
       });
     }
+    res.set('Cache-Control', 'private, no-store');
 
     // Get click statistics
     const [stats] = await sequelize.query(`

@@ -28,7 +28,6 @@ export default function ReferralsPage() {
     totalReferrals: 0,
     activeReferrals: 0,
     pendingReferrals: 0,
-    totalEarnings: 0,
     totalOrders: 0
   });
 
@@ -73,16 +72,14 @@ export default function ReferralsPage() {
         // Calculate comprehensive stats
         const referralList = data.data.referrals || [];
         const totalReferrals = referralList.length;
-        const activeReferrals = referralList.filter(r => r.account_status === 'active').length;
-        const pendingReferrals = referralList.filter(r => r.account_status === 'pending_verification').length;
-        const totalEarnings = referralList.reduce((sum, r) => sum + Number.parseFloat(r.total_earnings || 0), 0);
+        const activeReferrals = Number(data.data.stats.active_referrals);
+        const pendingReferrals = Number(data.data.stats.pending_referrals);
         const totalOrders = referralList.reduce((sum, r) => sum + parseInt(r.total_orders || 0, 10), 0);
         
         setStats({
           totalReferrals,
           activeReferrals,
           pendingReferrals,
-          totalEarnings,
           totalOrders
         });
       }
@@ -132,15 +129,6 @@ export default function ReferralsPage() {
       bgColor: 'bg-yellow-100 dark:bg-yellow-900/30',
       iconColor: 'text-yellow-600 dark:text-yellow-400',
       borderColor: 'border-yellow-200 dark:border-yellow-900/30'
-    },
-    {
-      title: 'Referral Earnings',
-      value: `₹${stats.totalEarnings.toFixed(2)}`,
-      subtitle: 'From network',
-      icon: DollarSign,
-      bgColor: 'bg-purple-100 dark:bg-purple-900/30',
-      iconColor: 'text-purple-600 dark:text-purple-400',
-      borderColor: 'border-purple-200 dark:border-purple-900/30'
     },
     {
       title: 'Network Orders',
@@ -319,14 +307,12 @@ export default function ReferralsPage() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Contact</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Join Date</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Total Orders</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Their Earnings</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Your Earnings</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                 {referrals.map((referral) => {
-                  const statusConfig = getStatusConfig(referral.account_status);
+                  const statusConfig = getStatusConfig(referral.is_active ? (referral.is_verified ? 'active' : 'pending_verification') : 'inactive');
                   const StatusIcon = statusConfig.icon;
                   
                   return (
@@ -366,16 +352,6 @@ export default function ReferralsPage() {
                             {referral.total_orders || 0}
                           </span>
                         </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm font-semibold text-gray-900 dark:text-white">
-                          ₹{Number.parseFloat(referral.total_earnings || 0).toFixed(2)}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-lg font-bold text-green-600 dark:text-green-400">
-                          ₹{(Number.parseFloat(referral.total_earnings || 0) * 0.05).toFixed(2)}
-                        </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full ${statusConfig.className}`}>

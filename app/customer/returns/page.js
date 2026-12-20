@@ -19,11 +19,17 @@ import toast from 'react-hot-toast';
 export default function CustomerReturnsPage() {
   const router = useRouter();
   const [returns, setReturns] = useState([]);
+  const [replacements, setReplacements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all'); // all, pending, approved, rejected
 
   useEffect(() => {
     fetchReturns();
+    const controller = new AbortController();
+    fetch('/api/customer/replacements', { signal: controller.signal, headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } })
+      .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.message); setReplacements(data.data.replacements); })
+      .catch((error) => { if (error.name !== 'AbortError') { console.error(error); toast.error('Unable to load replacement requests'); } });
+    return () => controller.abort();
   }, []);
 
   const fetchReturns = async () => {
@@ -96,14 +102,24 @@ export default function CustomerReturnsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold" style={{ color: 'rgb(var(--color-text))' }}>
-            My Returns
+            Returns / Replacements
           </h1>
           <p className="text-sm mt-1" style={{ color: 'rgb(var(--color-text-secondary))' }}>
-            Track and manage your return requests
+            Track requests or open an eligible delivered order to request a return or replacement within seven days.
           </p>
         </div>
       </div>
 
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold dark:text-white">Replacement Requests</h2>
+        {replacements.length === 0 && <p className="text-sm text-gray-600 dark:text-gray-300">No replacement requests recorded.</p>}
+        {replacements.map((replacement) => <article key={replacement.id} className="card space-y-2">
+          <Link href={`/customer/orders/${replacement.order_id}`} className="font-semibold text-purple-600">{replacement.order_number}</Link>
+          <p className="text-sm dark:text-gray-300">Status: {replacement.status}</p><p className="break-words text-sm dark:text-gray-300">{replacement.reason}</p>
+          {replacement.admin_notes && <p className="text-sm dark:text-gray-300">{replacement.admin_notes}</p>}
+        </article>)}
+        <Link href="/customer/orders" className="inline-block text-sm text-purple-600">View orders to request a return or replacement</Link>
+      </section>
       {/* Filter Tabs */}
       <div className="card flex gap-2 flex-wrap">
         <button

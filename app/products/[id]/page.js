@@ -6,18 +6,20 @@ import { useDispatch, useSelector } from 'react-redux';
 import { 
   ArrowLeft, 
   Package, 
-  Truck, 
-  Shield, 
   Loader2,
-  ShoppingCart,
-  Star
+  ShoppingCart
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import ProductSaveButton from '@/components/product/ProductSaveButton';
 import ProductShareButton from '@/components/product/ProductShareButton';
 import ProductImageCarousel from '@/components/product/ProductImageCarousel';
 import ProductVariantSelector from '@/components/product/ProductVariantSelector';
+import ProductCard from '@/components/product/ProductCard';
+import ProductDelivery from '@/components/product/ProductDelivery';
+import ProductPolicies from '@/components/product/ProductPolicies';
+import ProductReviews from '@/components/product/ProductReviews';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
+import PublicHeader from '@/components/PublicHeader';
 import { addToCart, getCartItemId } from '@/store/slices/cartSlice';
 import { getReferralCodeFromURL, saveReferralCodeToCookie, getReferralCodeFromStorage } from '@/lib/cartUtils';
 import { getVariantGalleryImages, normalizeProductImages } from '@/lib/productVariantMedia';
@@ -38,6 +40,7 @@ export default function ProductDetailPage() {
   const { totalItems, items: cartItems } = useSelector((state) => state.cart);
   
   const [product, setProduct] = useState(null);
+  const [relatedProducts, setRelatedProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState('');
@@ -51,8 +54,11 @@ export default function ProductDetailPage() {
     && (!productUsesColors || variant.colorName === selectedColor)
   ));
   const availableStock = variants.length > 0
-    ? selectedVariant?.stockQuantity || 0
+    ? Math.min(Number(product?.stock) || 0, selectedVariant?.stockQuantity || 0)
     : product?.stock || 0;
+  const totalAvailable = variants.length
+    ? Math.min(Number(product?.stock) || 0, variants.reduce((total, variant) => total + Number(variant.stockQuantity), 0))
+    : Number(product?.stock) || 0;
 
   useEffect(() => {
     if (productId) {
@@ -80,6 +86,7 @@ export default function ProductDetailPage() {
           const productData = result.data.product;
           const images = result.data.images || [];
           const videos = result.data.videos || [];
+          setRelatedProducts(result.data.relatedProducts || []);
           const normalizedImages = normalizeProductImages(images, getImageUrl);
           
           // Format product data with backend URL for images
@@ -119,20 +126,30 @@ export default function ProductDetailPage() {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
-      maximumFractionDigits: 0,
+      maximumFractionDigits: 2,
     }).format(price);
   };
 
   const handleAddToCart = () => {
-    if (!product) return;
+    if (!product) return false;
     
     if (product.stock_quantity <= 0) {
       toast.error('This product is out of stock');
-      return;
+      return false;
     }
     if (variants.length > 0 && !selectedVariant) {
       toast.error('Please select an available size and color');
-      return;
+      return false;
+    }
+    if (availableStock < quantity) {
+      toast.error('The selected quantity is not available');
+      return false;
+    }
+    const existing = cartItems.find((item) => getCartItemId(item.productId, item.selectedSize, item.selectedColor) ===
+      getCartItemId(product.id, selectedVariant?.sizeLabel, selectedVariant?.colorName));
+    if (existing && existing.quantity + quantity > availableStock) {
+      toast.error('The selected quantity exceeds the available stock');
+      return false;
     }
     
     // Get referral code from storage (cookie or localStorage)
@@ -154,9 +171,7 @@ export default function ProductDetailPage() {
       duration: 2000,
       icon: '🛒',
     });
-    
-    // Optionally navigate to cart
-    // router.push('/cart');
+    return true;
   };
 
   const handleBuyNow = () => {
@@ -180,7 +195,7 @@ export default function ProductDetailPage() {
     
     if (!existingItem) {
       // Only add to cart if it's not already there
-      handleAddToCart();
+      if (!handleAddToCart()) return;
     }
     
     // Navigate to cart
@@ -229,8 +244,8 @@ export default function ProductDetailPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      {/* Header */}
-      <header className="bg-white dark:bg-gray-800 shadow sticky top-0 z-10">
+      <PublicHeader />
+      <div className="bg-white dark:bg-gray-800 shadow">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <button
@@ -258,7 +273,7 @@ export default function ProductDetailPage() {
             </div>
           </div>
         </div>
-      </header>
+      </div>
 
       {/* Product Details */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -269,15 +284,15 @@ export default function ProductDetailPage() {
               images={images}
               productName={product.name}
               resetKey={`${selectedSize}|${selectedColor}`}
-              imageFit="cover"
+              zoomEnabled
             >
-              {product.stock <= 10 && product.stock > 0 && (
+              {totalAvailable <= 10 && totalAvailable > 0 && (
                 <div className="absolute top-4 left-4 bg-yellow-500 text-white text-sm font-bold px-3 py-1 rounded">
-                  Only {product.stock} left
+                  Only {totalAvailable} left
                 </div>
               )}
               
-              {product.stock === 0 && (
+              {totalAvailable === 0 && (
                 <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
                   <span className="bg-red-600 text-white px-6 py-3 rounded-lg font-bold text-lg">
                     Out of Stock
@@ -366,34 +381,20 @@ export default function ProductDetailPage() {
               )}
             </div>
 
-            {/* Rating (placeholder) */}
-            <div className="flex items-center gap-2">
-              <div className="flex items-center">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Star
-                    key={star}
-                    className="h-5 w-5 fill-yellow-400 text-yellow-400"
-                  />
-                ))}
-              </div>
-              <span className="text-gray-600 dark:text-gray-400">(4.5)</span>
-            </div>
-
             {/* Pricing */}
             <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 space-y-2">
               <div className="flex items-baseline gap-3">
                 <span className="text-3xl font-bold text-gray-900 dark:text-white">
                   {formatPrice(product.sellingPrice || product.price)}
                 </span>
+                {product.mrp > 0 && (
+                    <span className={`text-lg text-gray-500 dark:text-gray-400 ${discount ? 'line-through' : ''}`}>
+                      MRP {formatPrice(product.mrp)}
+                    </span>)}
                 {discount > 0 && (
-                  <>
-                    <span className="text-lg text-gray-500 dark:text-gray-400 line-through">
-                      {formatPrice(product.mrp)}
-                    </span>
                     <span className="text-lg font-semibold text-green-600 dark:text-green-400">
                       {discount}% off
                     </span>
-                  </>
                 )}
               </div>
 
@@ -412,6 +413,9 @@ export default function ProductDetailPage() {
                 setQuantity(1);
               }}
             />
+            <p className="text-sm text-gray-700 dark:text-gray-300">
+              {totalAvailable > 0 ? `${totalAvailable} in stock` : 'Out of stock'}
+            </p>
 
             {/* Quantity Selector */}
             <div className="flex items-center gap-4">
@@ -441,7 +445,7 @@ export default function ProductDetailPage() {
             <div className="flex gap-3">
               <button
                 onClick={handleAddToCart}
-                disabled={product.stock === 0 || (variants.length > 0 && !selectedVariant)}
+                disabled={availableStock === 0 || (variants.length > 0 && !selectedVariant)}
                 className="flex-1 bg-white dark:bg-gray-800 border-2 border-blue-600 text-blue-600 hover:bg-blue-50 dark:hover:bg-gray-700 px-6 py-3 rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 <ShoppingCart className="h-5 w-5" />
@@ -449,7 +453,7 @@ export default function ProductDetailPage() {
               </button>
               <button
                 onClick={handleBuyNow}
-                disabled={product.stock === 0 || (variants.length > 0 && !selectedVariant)}
+                disabled={availableStock === 0 || (variants.length > 0 && !selectedVariant)}
                 className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Buy Now
@@ -475,22 +479,8 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            {/* Features */}
-            <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                Key Features
-              </h3>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                  <Truck className="h-5 w-5" />
-                  <span>Free Delivery</span>
-                </div>
-                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                  <Shield className="h-5 w-5" />
-                  <span>Secure Payment</span>
-                </div>
-              </div>
-            </div>
+            <ProductDelivery productId={product.id} />
+            <ProductPolicies seller={product.manufacturer_name} warranty={product.specifications?.warranty || product.specifications?.Warranty} />
           </div>
         </div>
 
@@ -532,13 +522,20 @@ export default function ProductDetailPage() {
                 {Object.entries(product.specifications).map(([key, value]) => (
                   <div key={key} className="flex justify-between border-b border-gray-200 dark:border-gray-700 pb-2">
                     <dt className="font-medium text-gray-700 dark:text-gray-300">{key}</dt>
-                    <dd className="text-gray-600 dark:text-gray-400">{value}</dd>
+                    <dd className="text-gray-600 dark:text-gray-400">{value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')}</dd>
                   </div>
                 ))}
               </dl>
             </div>
           )}
         </div>
+        <ProductReviews productId={product.id} />
+        {relatedProducts.length > 0 && <section className="mt-8" aria-label="Related products">
+          <h2 className="mb-4 text-xl font-bold">Related Products</h2>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {relatedProducts.map((item) => <ProductCard key={item.id} storefront product={{ ...item, imageUrl: getImageUrl(item.primary_image), sellingPrice: Number(item.selling_price), stock: item.stock_quantity }} />)}
+          </div>
+        </section>}
       </main>
     </div>
   );

@@ -91,6 +91,8 @@ const cartSlice = createSlice({
         // Update quantity if already in cart
         const newQuantity = existingItem.quantity + numericQuantity;
         existingItem.quantity = Math.min(newQuantity, numericStock); // Don't exceed stock
+        existingItem.maxStock = numericStock;
+        existingItem.price = numericPrice;
       } else {
         // Add new item to cart
         const newItem = {
@@ -129,6 +131,7 @@ const cartSlice = createSlice({
       const totals = calculateTotals(state.items);
       state.subtotal = totals.subtotal;
       state.totalItems = totals.totalItems;
+      state.platformFee = totals.platformFee;
       state.shipping = totals.shipping;
       state.total = totals.total;
     },

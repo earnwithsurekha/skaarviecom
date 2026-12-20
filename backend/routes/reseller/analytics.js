@@ -63,8 +63,8 @@ router.get('/performance', async (req, res) => {
         p.name as product_name,
         p.selling_price,
         COUNT(DISTINCT o.id) as total_orders,
-        COALESCE(SUM(oi.quantity), 0) as units_sold,
-        COALESCE(SUM(oi.reseller_commission), 0) as total_commission,
+        COALESCE(SUM(CASE WHEN o.id IS NOT NULL THEN oi.quantity ELSE 0 END), 0) as units_sold,
+        COALESCE(SUM(CASE WHEN o.id IS NOT NULL THEN oi.reseller_commission ELSE 0 END), 0) as total_commission,
         (SELECT COUNT(*) FROM referral_clicks WHERE product_id = p.id AND reseller_id = :resellerId) as total_clicks,
         (SELECT image_url FROM product_images WHERE product_id = p.id ORDER BY sort_order LIMIT 1) as product_image
       FROM products p

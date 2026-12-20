@@ -124,16 +124,10 @@ router.get('/:id', async (req, res) => {
         c.full_name as customer_name,
         u.email as customer_email,
         u.mobile as customer_mobile,
-        a.address_line1,
-        a.address_line2,
-        a.city,
-        a.state,
-        a.pincode,
-        a.country
+        o.shipping_address
       FROM orders o
       JOIN customers c ON o.customer_id = c.id
       JOIN users u ON c.user_id = u.id
-      LEFT JOIN addresses a ON o.shipping_address_id = a.id
       WHERE o.id = :orderId AND o.reseller_id = :resellerId
     `, {
       replacements: { orderId: id, resellerId },
@@ -151,11 +145,11 @@ router.get('/:id', async (req, res) => {
     const items = await sequelize.query(`
       SELECT 
         oi.*,
-        p.name as product_name,
+        COALESCE(p.name, oi.product_name) as product_name,
         p.reseller_margin,
         (SELECT image_url FROM product_images WHERE product_id = p.id ORDER BY sort_order LIMIT 1) as product_image
       FROM order_items oi
-      JOIN products p ON oi.product_id = p.id
+      LEFT JOIN products p ON oi.product_id = p.id
       WHERE oi.order_id = :orderId
     `, {
       replacements: { orderId: id },
@@ -183,15 +177,14 @@ router.get('/:id', async (req, res) => {
         order: {
           ...order,
           total_amount: parseFloat(order.total_amount),
-          subtotal: parseFloat(order.subtotal),
+          shipping_address: typeof order.shipping_address === 'string' ? JSON.parse(order.shipping_address) : order.shipping_address,
           discount_amount: parseFloat(order.discount_amount),
-          shipping_charges: parseFloat(order.shipping_charges),
-          tax_amount: parseFloat(order.tax_amount)
+          shipping_fee: parseFloat(order.shipping_fee)
         },
         items: items.map(item => ({
           ...item,
-          unit_price: parseFloat(item.unit_price),
-          total_price: parseFloat(item.total_price),
+          unit_price: parseFloat(item.selling_price),
+          total_price: parseFloat(item.item_total),
           reseller_commission: parseFloat(item.reseller_commission),
           manufacturer_amount: parseFloat(item.manufacturer_amount)
         })),

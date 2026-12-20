@@ -150,6 +150,10 @@ const Product = sequelize.define('Product', {
     allowNull: true,
     field: 'selling_price',
   },
+  mrp: {
+    type: DataTypes.DECIMAL(12, 2),
+    allowNull: true,
+  },
   stockQuantity: {
     type: DataTypes.INTEGER,
     defaultValue: 0,

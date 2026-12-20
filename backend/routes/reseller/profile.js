@@ -75,6 +75,8 @@ router.get('/', async (req, res) => {
         r.bank_ifsc_code as bank_ifsc,
         r.bank_account_holder,
         r.upi_id,
+        r.aadhar_number as aadhaar_number,
+        r.pan_number,
         'India' as country,
         r.commission_rate,
         r.profile_photo_url
@@ -177,6 +179,12 @@ router.put('/bank', async (req, res) => {
       bank_account_holder, 
       upi_id 
     } = req.body;
+    if (typeof bank_account_number !== 'string' || !/^\d{9,18}$/.test(bank_account_number) ||
+        typeof bank_ifsc !== 'string' || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bank_ifsc) ||
+        typeof bank_account_holder !== 'string' || !bank_account_holder.trim() || bank_account_holder.length > 255 ||
+        (upi_id !== undefined && (typeof upi_id !== 'string' || upi_id.length > 100))) {
+      return res.status(400).json({ status: 'error', message: 'Enter a valid bank account, IFSC and account holder' });
+    }
 
     await sequelize.query(`
       UPDATE resellers
@@ -192,7 +200,7 @@ router.put('/bank', async (req, res) => {
         bank_account_number,
         bank_ifsc,
         bank_account_holder,
-        upi_id
+        upi_id: upi_id || null
       }
     });
 
@@ -218,16 +226,23 @@ router.put('/kyc', async (req, res) => {
   try {
     const resellerId = req.user.id;
     const { aadhaar_number, pan_number } = req.body;
+    if ((aadhaar_number !== undefined && (typeof aadhaar_number !== 'string' || (aadhaar_number !== '' && !/^[2-9]\d{11}$/.test(aadhaar_number)))) ||
+        (pan_number !== undefined && (typeof pan_number !== 'string' || (pan_number !== '' && !/^[A-Z]{5}\d{4}[A-Z]$/.test(pan_number)))) ||
+        (aadhaar_number === undefined && pan_number === undefined)) {
+      return res.status(400).json({ status: 'error', message: 'Provide a valid Aadhaar or PAN number' });
+    }
 
     await sequelize.query(`
       UPDATE resellers
-      SET aadhaar_number = :aadhaar_number,
-          pan_number = :pan_number,
+      SET aadhar_number = CASE WHEN :hasAadhaar THEN :aadhaar_number ELSE aadhar_number END,
+          pan_number = CASE WHEN :hasPan THEN :pan_number ELSE pan_number END,
           updated_at = NOW()
-      WHERE id = :resellerId
+      WHERE user_id = :resellerId
     `, {
       replacements: { 
         resellerId,
+        hasAadhaar: aadhaar_number !== undefined,
+        hasPan: pan_number !== undefined,
         aadhaar_number: aadhaar_number || null,
         pan_number: pan_number || null
       }

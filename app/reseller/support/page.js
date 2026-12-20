@@ -487,6 +487,7 @@ export default function SupportPage() {
                           </div>
                         </div>
                         <button
+                          onClick={() => router.push(`/reseller/support/${ticket.id}`)}
                           className="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
                           style={{ backgroundColor: 'rgb(var(--color-primary))', color: 'white' }}
                         >

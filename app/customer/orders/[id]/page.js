@@ -22,6 +22,7 @@ import { canCancelOrder, canReturnOrder } from '@/lib/orderUtils';
 import CancelOrderModal from '@/components/customer/CancelOrderModal';
 import ReturnOrderModal from '@/components/customer/ReturnOrderModal';
 import toast from 'react-hot-toast';
+import ShipmentTracking from '@/components/ShipmentTracking';
 
 export default function OrderDetailPage() {
   const router = useRouter();
@@ -34,6 +35,11 @@ export default function OrderDetailPage() {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showReturnModal, setShowReturnModal] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [replacement, setReplacement] = useState(null);
+  const [replacementReason, setReplacementReason] = useState('');
+  const [showReplacement, setShowReplacement] = useState(false);
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
 
   useEffect(() => {
     if (orderId) {
@@ -56,6 +62,8 @@ export default function OrderDetailPage() {
       if (response.ok && data.data) {
         setOrder(data.data.order);
         setItems(data.data.items || []);
+        setHistory(data.data.history || []);
+        setReplacement(data.data.replacement);
       } else {
         toast.error(data.message || 'Failed to fetch order details');
         router.push('/customer/orders');
@@ -135,6 +143,9 @@ export default function OrderDetailPage() {
 
   const getOrderStatusConfig = (status) => {
     const config = {
+      new: { icon: Clock, color: 'bg-yellow-100 text-yellow-800', label: 'Order Placed', description: 'Your order has been placed' },
+      accepted: { icon: Package, color: 'bg-blue-100 text-blue-800', label: 'Accepted', description: 'Your order has been accepted' },
+      returned: { icon: Package, color: 'bg-purple-100 text-purple-800', label: 'Returned', description: 'Your return was approved; check refund status below' },
       pending: { 
         icon: Clock, 
         color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400',
@@ -201,6 +212,29 @@ export default function OrderDetailPage() {
   // Check cancel/return eligibility
   const cancelEligibility = canCancelOrder(order);
   const returnEligibility = canReturnOrder(order);
+  const canRequest = returnEligibility.eligible && !['pending', 'approved'].includes(replacement?.status);
+  const requestReplacement = async (event) => {
+    event.preventDefault(); setActionLoading(true);
+    try {
+      const response = await fetch(`/api/customer/orders/${orderId}/replacement`, {
+        method: 'POST', headers: { Authorization: `Bearer ${localStorage.getItem('token')}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: replacementReason }),
+      });
+      const data = await response.json(); if (!response.ok) throw new Error(data.message);
+      toast.success(data.message); setShowReplacement(false); setReplacementReason(''); await fetchOrderDetails();
+    } catch (error) { toast.error(error.message || 'Unable to request replacement'); } finally { setActionLoading(false); }
+  };
+  const downloadInvoice = async () => {
+    setInvoiceLoading(true);
+    try {
+      const response = await fetch(`/api/customer/orders/${orderId}/invoice`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+      if (!response.ok) { const data = await response.json(); throw new Error(data.message); }
+      if (!response.headers.get('content-type')?.includes('application/pdf')) throw new Error('The invoice service did not return a PDF');
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = `skaarvi-invoice-${orderId}.pdf`; anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) { toast.error(error.message || 'Unable to download invoice'); } finally { setInvoiceLoading(false); }
+  };
   const returnStatusColor = {
     pending: 'text-yellow-600 dark:text-yellow-400',
     approved: 'text-green-600 dark:text-green-400',
@@ -230,6 +264,7 @@ export default function OrderDetailPage() {
         </div>
       </div>
 
+      <ShipmentTracking orderId={order.id} paid={order.payment_status === 'paid'} />
       {/* Order Status Banner */}
       <div className={`${statusConfig.color} rounded-lg p-4 sm:p-6`}>
         <div className="flex items-start gap-3 sm:gap-4">
@@ -258,8 +293,11 @@ export default function OrderDetailPage() {
                   Cancel Order
                 </button>
               )}
+              {canRequest && !replacement && <button onClick={() => setShowReplacement(true)} className="min-h-11 rounded-lg bg-white px-4 py-2 text-sm font-medium text-purple-700">Request Replacement</button>}
+              <button disabled={invoiceLoading} onClick={downloadInvoice} className="min-h-11 rounded-lg bg-white px-4 py-2 text-sm font-medium text-purple-700">{invoiceLoading ? 'Downloading...' : 'Download Invoice (PDF)'}</button>
+              <Link href={`/customer/payment/${orderId}`} className="min-h-11 rounded-lg bg-white px-4 py-2 text-sm font-medium text-purple-700">Payment / refund / GST invoices</Link>
 
-              {returnEligibility.eligible && (
+              {canRequest && (
                 <button
                   onClick={() => setShowReturnModal(true)}
                   className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-white/90 px-4 py-2 text-sm font-medium text-blue-600 shadow-sm transition-colors hover:bg-white dark:bg-gray-800/90 dark:text-blue-400 dark:hover:bg-gray-800"
@@ -287,6 +325,21 @@ export default function OrderDetailPage() {
         </div>
       </div>
 
+      {showReplacement && <form onSubmit={requestReplacement} className="card space-y-3">
+        <h2 className="font-semibold dark:text-white">Request Replacement</h2>
+        <p className="text-sm text-gray-600 dark:text-gray-300">Requests require admin approval. Support will coordinate an approved exchange; this does not create a refund.</p>
+        <label className="block text-sm dark:text-white">Reason<textarea required minLength={20} maxLength={1000} className="input mt-1" value={replacementReason} onChange={(event) => setReplacementReason(event.target.value)} /></label>
+        <div className="flex gap-3"><button disabled={actionLoading} className="btn btn-primary">Submit replacement request</button><button type="button" disabled={actionLoading} onClick={() => setShowReplacement(false)} className="btn">Cancel</button></div>
+      </form>}
+      {replacement && <div className="card space-y-2"><h2 className="font-semibold dark:text-white">Replacement: {replacement.status}</h2><p className="break-words text-sm dark:text-gray-300">{replacement.reason}</p>{replacement.admin_notes && <p className="text-sm dark:text-gray-300">{replacement.admin_notes}</p>}</div>}
+      <section className="card space-y-3">
+        <h2 className="font-semibold dark:text-white">Order Tracking</h2>
+        <p className="text-sm dark:text-gray-300">{order.courier_partner ? `Courier: ${order.courier_partner}` : 'Courier details not yet provided'}</p>
+        {order.tracking_number && <p className="break-all text-sm dark:text-gray-300">Tracking number: {order.tracking_number}</p>}
+        <ol className="space-y-2">{history.map((event, index) => <li key={`${event.created_at}-${index}`} className="border-l-2 border-purple-300 pl-3 text-sm dark:text-gray-300"><strong>{event.status}</strong> - {new Date(event.created_at).toLocaleString('en-IN')}<p className="break-words">{event.notes}</p></li>)}</ol>
+        {order.refund_status || order.payment_status === 'refunded' ? <p className="text-sm dark:text-gray-300">Refund: {order.refund_status || 'refunded'}{order.refund_amount != null ? ` - ${formatPrice(order.refund_amount)}` : ''}</p> : null}
+        <Link className="text-sm text-purple-600" href="/customer/support">Get help with this order</Link>
+      </section>
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
         {/* Order Items */}
         <div className="min-w-0 space-y-4 lg:col-span-2 lg:space-y-6">
@@ -413,7 +466,7 @@ export default function OrderDetailPage() {
               <div className="flex min-w-0 justify-between gap-3 text-sm">
                 <span className="text-gray-600 dark:text-gray-400">Shipping</span>
                 <span className="font-semibold text-green-600 dark:text-green-400">
-                  FREE
+                  {formatPrice(order.shipping_fee)}
                 </span>
               </div>
               <div className="border-t border-gray-200 dark:border-gray-700 pt-3">

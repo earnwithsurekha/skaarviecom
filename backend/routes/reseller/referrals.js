@@ -52,7 +52,6 @@ router.get('/', async (req, res) => {
         u.is_active,
         u.is_verified,
         r.reseller_code,
-        r.total_earnings,
         r.created_at,
         (SELECT COUNT(*) FROM orders WHERE reseller_id = r.id AND order_status != 'cancelled') as total_orders
       FROM resellers r
@@ -86,10 +85,7 @@ router.get('/', async (req, res) => {
           active_referrals: parseInt(stats.active_referrals) || 0,
           pending_referrals: parseInt(stats.pending_referrals) || 0
         },
-        referrals: referrals.map(r => ({
-          ...r,
-          total_earnings: parseFloat(r.total_earnings) || 0
-        })),
+        referrals,
         pagination: {
           page: parseInt(page),
           limit: parseInt(limit),
@@ -116,6 +112,8 @@ router.post('/generate-link', async (req, res) => {
   try {
     const userId = req.user.id;
     const { productId } = req.body;
+    if (typeof productId !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(productId))
+      return res.status(400).json({ status: 'error', message: 'A valid product ID is required' });
 
     // Get reseller code
     const [reseller] = await sequelize.query(`
@@ -138,7 +136,7 @@ router.post('/generate-link', async (req, res) => {
     const [product] = await sequelize.query(`
       SELECT id, name, slug
       FROM products
-      WHERE id = :productId AND deleted_at IS NULL
+      WHERE id = :productId AND deleted_at IS NULL AND status = 'approved'
     `, {
       replacements: { productId },
       type: sequelize.QueryTypes.SELECT
@@ -152,13 +150,15 @@ router.post('/generate-link', async (req, res) => {
     }
 
     const baseUrl = process.env.PUBLIC_URL || 'http://localhost:3000';
-    const slug = product.slug || `product-${product.id}`;
-    const referralLink = `${baseUrl}/p/${slug}?ref=${reseller.reseller_code}`;
+    const slug = product.slug || product.id;
+    const referralPath = `/p/${encodeURIComponent(slug)}?ref=${encodeURIComponent(reseller.reseller_code)}`;
+    const referralLink = `${baseUrl.replace(/\/$/, '')}${referralPath}`;
 
     res.json({
       status: 'success',
       data: {
         referralLink,
+        referralPath,
         resellerCode: reseller.reseller_code,
         product: {
           id: product.id,

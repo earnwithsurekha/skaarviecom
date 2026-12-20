@@ -82,10 +82,13 @@ router.post('/tickets', async (req, res) => {
     const { subject, category, priority, description } = req.body;
 
     // Validation
-    if (!subject || !category || !description) {
+    if (typeof subject !== 'string' || !subject.trim() || subject.length > 255 ||
+        typeof description !== 'string' || !description.trim() || description.length > 10000 ||
+        !['general', 'technical', 'billing', 'products', 'account', 'other'].includes(category) ||
+        (priority !== undefined && !['low', 'medium', 'high', 'urgent'].includes(priority))) {
       return res.status(400).json({
         status: 'error',
-        message: 'Subject, category, and description are required'
+        message: 'Provide a subject, description, valid category and priority'
       });
     }
 
@@ -160,16 +163,9 @@ router.get('/tickets/:id', async (req, res) => {
 
     // Get replies
     const replies = await sequelize.query(`
-      SELECT 
-        str.*,
-        CASE 
-          WHEN str.replied_by_type = 'admin' THEN a.name
-          WHEN str.replied_by_type = 'reseller' THEN r.full_name
-          ELSE 'Unknown'
-        END as replier_name
+      SELECT str.*,
+        CASE WHEN str.replied_by_type = 'admin' THEN 'Support team' ELSE 'You' END as replier_name
       FROM support_ticket_replies str
-      LEFT JOIN admins a ON str.replied_by_id = a.id AND str.replied_by_type = 'admin'
-      LEFT JOIN resellers r ON str.replied_by_id = r.id AND str.replied_by_type = 'reseller'
       WHERE str.ticket_id = :id
       ORDER BY str.created_at ASC
     `, {
@@ -204,10 +200,10 @@ router.post('/tickets/:id/reply', async (req, res) => {
     const { id } = req.params;
     const { message } = req.body;
 
-    if (!message) {
+    if (typeof message !== 'string' || !message.trim() || message.length > 10000) {
       return res.status(400).json({
         status: 'error',
-        message: 'Reply message is required'
+        message: 'Reply must contain 1 to 10000 characters'
       });
     }
 

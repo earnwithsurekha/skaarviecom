@@ -53,7 +53,7 @@ export default function CartPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+    <div className="min-h-screen bg-[#F7F7FA] dark:bg-gray-900">
       {/* Universal Header */}
       <PublicHeader />
 

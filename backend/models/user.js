@@ -23,7 +23,7 @@ const User = sequelize.define('User', {
     allowNull: true,
   },
   role: {
-    type: DataTypes.ENUM('admin', 'customer_support', 'manufacturer', 'reseller', 'customer'),
+    type: DataTypes.ENUM('admin', 'customer_support', 'manufacturer', 'reseller', 'customer', 'staff'),
     defaultValue: 'manufacturer',
     allowNull: false,
   },
@@ -191,7 +191,7 @@ const OTP = sequelize.define('OTP', {
     field: 'mobile', // Maps to existing 'mobile' column (stores email or mobile)
   },
   otpCode: {
-    type: DataTypes.STRING(6),
+    type: DataTypes.STRING(64),
     allowNull: false,
     field: 'otp_code',
   },

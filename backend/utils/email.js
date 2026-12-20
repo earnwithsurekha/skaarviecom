@@ -20,6 +20,7 @@ const createTransporter = () => {
     host: process.env.EMAIL_HOST,
     port: process.env.EMAIL_PORT,
     secure: process.env.EMAIL_SECURE === 'true', // true for 465, false for other ports
+    requireTLS: process.env.EMAIL_SECURE !== 'true',
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASSWORD,
@@ -144,8 +145,8 @@ const sendOTPEmail = async (email, otp) => {
     console.log('✅ Email sent successfully:', info.messageId);
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    console.error('❌ Error sending email:', error);
-    throw new Error(`Failed to send email: ${error.message}`);
+    console.error('[Email] Delivery failed:', error.code || error.name);
+    throw new Error('Failed to send verification email');
   }
 };
 

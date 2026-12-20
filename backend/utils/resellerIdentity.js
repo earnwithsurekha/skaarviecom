@@ -1,7 +1,7 @@
 const { QueryTypes } = require('sequelize');
 
 const resolveResellerId = async (request, sequelize, transaction = undefined) => {
-  if (request.user?.resellerId) return request.user.resellerId;
+  if (request.reseller?.id) return request.reseller.id;
 
   const userId = request.user?.id || request.user?.userId;
   if (!userId) return null;

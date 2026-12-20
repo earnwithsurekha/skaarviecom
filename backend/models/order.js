@@ -45,7 +45,7 @@ const Order = sequelize.define('Order', {
     field: 'final_amount',
   },
   paymentMethod: {
-    type: DataTypes.ENUM('razorpay', 'cod', 'upi', 'wallet'),
+    type: DataTypes.ENUM('razorpay', 'cod', 'upi', 'wallet', 'cashfree'),
     allowNull: true,
     field: 'payment_method',
   },

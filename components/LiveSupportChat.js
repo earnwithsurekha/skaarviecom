@@ -21,6 +21,12 @@ const LiveSupportChat = () => {
   const isOpenRef = useRef(false);
 
   useEffect(() => {
+    const open = () => setIsOpen(true);
+    window.addEventListener('skaarvi:open-support', open);
+    return () => window.removeEventListener('skaarvi:open-support', open);
+  }, []);
+
+  useEffect(() => {
     isOpenRef.current = isOpen;
     if (isOpen && conversation?.id) {
       socketRef.current?.emit('chat:mark-read', { conversationId: conversation.id });

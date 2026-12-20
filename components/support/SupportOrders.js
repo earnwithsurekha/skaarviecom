@@ -134,7 +134,7 @@ export default function SupportOrders() {
   return (
     <section className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-[#12324a]">Orders</h1>
+        <h1 className="text-2xl font-bold text-[#171717]">Orders</h1>
         <p className="mt-1 text-sm text-slate-600">Review every order and identify the manufacturer fulfilling each item.</p>
       </div>
 
@@ -146,11 +146,11 @@ export default function SupportOrders() {
             <input
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
-              className="h-10 w-full rounded border border-slate-300 bg-white pl-9 pr-3 text-sm outline-none focus:border-[#167d76] focus:ring-2 focus:ring-[#167d76]/20"
+              className="h-10 w-full rounded border border-slate-300 bg-white pl-9 pr-3 text-sm outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-600/20"
               placeholder="Order number or customer"
             />
           </label>
-          <button className="h-10 rounded bg-[#167d76] px-4 text-sm font-semibold text-white hover:bg-[#11665f]" type="submit">
+          <button className="h-10 rounded bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700" type="submit">
             Search
           </button>
         </form>
@@ -198,7 +198,7 @@ export default function SupportOrders() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading && (
-                <tr><td colSpan="7" className="h-40 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin text-[#167d76]" /></td></tr>
+                <tr><td colSpan="7" className="h-40 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin text-primary-600" /></td></tr>
               )}
               {!loading && orders.length === 0 && (
                 <tr>
@@ -225,7 +225,7 @@ export default function SupportOrders() {
                   <td className="px-4 py-3">
                     <button
                       onClick={() => openOrder(order.orderId)}
-                      className="flex h-9 w-9 items-center justify-center rounded text-[#167d76] hover:bg-teal-50"
+                      className="flex h-9 w-9 items-center justify-center rounded text-primary-600 hover:bg-primary-50"
                       aria-label={`View order ${order.orderNumber}`}
                       title="View order details"
                     >
@@ -272,7 +272,7 @@ export default function SupportOrders() {
             <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-bold text-[#12324a]">Order #{selectedOrder.orderNumber}</h2>
+                  <h2 className="text-xl font-bold text-[#171717]">Order #{selectedOrder.orderNumber}</h2>
                   <StatusBadge status={selectedOrder.orderStatus} />
                 </div>
                 <p className="mt-1 text-xs text-slate-500">Placed {formatDate(selectedOrder.orderedAt)}</p>
@@ -284,13 +284,13 @@ export default function SupportOrders() {
 
             <div className="space-y-7 p-5 sm:p-6">
               <section>
-                <h3 className="mb-2 flex items-center gap-2 font-semibold text-slate-900"><Building2 className="h-4 w-4 text-[#167d76]" />Fulfilling manufacturers</h3>
-                <p className="border-l-4 border-[#52d1bd] bg-teal-50 px-4 py-3 text-sm font-medium text-slate-900">{manufacturers || 'No manufacturer assigned'}</p>
+                <h3 className="mb-2 flex items-center gap-2 font-semibold text-slate-900"><Building2 className="h-4 w-4 text-primary-600" />Fulfilling manufacturers</h3>
+                <p className="border-l-4 border-[#FF9100] bg-primary-50 px-4 py-3 text-sm font-medium text-slate-900">{manufacturers || 'No manufacturer assigned'}</p>
               </section>
 
               <div className="grid gap-6 lg:grid-cols-3">
                 <section>
-                  <h3 className="mb-2 flex items-center gap-2 font-semibold text-slate-900"><UserRound className="h-4 w-4 text-[#167d76]" />Customer</h3>
+                  <h3 className="mb-2 flex items-center gap-2 font-semibold text-slate-900"><UserRound className="h-4 w-4 text-primary-600" />Customer</h3>
                   <dl><DetailRow label="Name" value={selectedOrder.customerName} /><DetailRow label="Email" value={selectedOrder.customerEmail} /><DetailRow label="Phone" value={selectedOrder.customerPhone} /></dl>
                 </section>
                 <section>
@@ -298,13 +298,13 @@ export default function SupportOrders() {
                   <dl><DetailRow label="Payment" value={selectedOrder.paymentStatus} /><DetailRow label="Method" value={selectedOrder.paymentMethod} /><DetailRow label="Payment ID" value={selectedOrder.paymentId} /><DetailRow label="Reseller" value={selectedOrder.resellerName || 'Direct sale'} /><DetailRow label="Reseller email" value={selectedOrder.resellerEmail} /></dl>
                 </section>
                 <section>
-                  <h3 className="mb-2 flex items-center gap-2 font-semibold text-slate-900"><Truck className="h-4 w-4 text-[#167d76]" />Delivery</h3>
+                  <h3 className="mb-2 flex items-center gap-2 font-semibold text-slate-900"><Truck className="h-4 w-4 text-primary-600" />Delivery</h3>
                   <dl><DetailRow label="Courier" value={selectedOrder.courierPartner} /><DetailRow label="Tracking" value={selectedOrder.trackingNumber} /><DetailRow label="Shipped" value={selectedOrder.shippedAt ? formatDate(selectedOrder.shippedAt) : null} /><DetailRow label="Delivered" value={selectedOrder.deliveredAt ? formatDate(selectedOrder.deliveredAt) : null} /></dl>
                 </section>
               </div>
 
               <section>
-                <h3 className="mb-2 flex items-center gap-2 font-semibold text-slate-900"><MapPin className="h-4 w-4 text-[#167d76]" />Addresses</h3>
+                <h3 className="mb-2 flex items-center gap-2 font-semibold text-slate-900"><MapPin className="h-4 w-4 text-primary-600" />Addresses</h3>
                 <div className="grid gap-4 border-y border-slate-200 py-4 md:grid-cols-2">
                   <div><p className="text-xs font-medium uppercase text-slate-500">Shipping</p><p className="mt-1 text-sm text-slate-900">{formatAddress(selectedOrder.shippingAddress)}</p></div>
                   <div><p className="text-xs font-medium uppercase text-slate-500">Billing</p><p className="mt-1 text-sm text-slate-900">{formatAddress(selectedOrder.billingAddress)}</p></div>

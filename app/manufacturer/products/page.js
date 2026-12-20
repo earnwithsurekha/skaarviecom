@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Plus, Edit, Trash2, Eye, Package } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import { toast } from 'react-hot-toast';
+import ProductSearchInput from '@/components/ProductSearchInput';
 
 export default function ProductsPage() {
   const router = useRouter();
@@ -124,10 +125,11 @@ export default function ProductsPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium mb-2" style={{ color: 'rgb(var(--color-text))' }}>Search</label>
-              <input
+              <ProductSearchInput
                 type="text"
                 value={filters.search}
-                onChange={(e) => setFilters({ ...filters, search: e.target.value, page: 1 })}
+                onChange={(search) => setFilters({ ...filters, search, page: 1 })}
+                products={products}
                 placeholder="Search products..."
                 className="input"
               />

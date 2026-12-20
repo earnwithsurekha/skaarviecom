@@ -55,7 +55,8 @@ router.get('/', async (req, res) => {
     }
 
     // Search filter
-    const searchFilter = search ? `AND p.name LIKE '%${search}%'` : '';
+    const searchFilter = search ? 'AND (p.name LIKE :search OR p.sku LIKE :search)' : '';
+    const searchOptions = search ? { replacements: { search: `%${search}%` } } : {};
 
     // Build clicks/views subquery dynamically
     const clicksJoin = clicksTable ? `
@@ -182,8 +183,8 @@ router.get('/', async (req, res) => {
       WHERE p.deleted_at IS NULL ${searchFilter}
     `;
 
-    const [results] = await sequelize.query(query);
-    const [countResults] = await sequelize.query(countQuery);
+    const [results] = await sequelize.query(query, searchOptions);
+    const [countResults] = await sequelize.query(countQuery, searchOptions);
     const total = countResults[0]?.total || 0;
 
     // Get overall stats with dynamic table joins

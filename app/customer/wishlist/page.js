@@ -33,7 +33,7 @@ export default function CustomerWishlistPage() {
             ))[0]?.imageUrl || null,
           sellingPrice: Number(product.sellingPrice) || 0,
           price: Number(product.sellingPrice) || 0,
-          stock: Number(product.stockQuantity) || 0,
+          stock: product.stockQuantity ?? null,
           isSaved: true,
         })));
       } catch (fetchError) {

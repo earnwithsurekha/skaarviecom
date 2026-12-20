@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useRouter } from 'next/navigation';
-import { Headphones, Lock, LogIn, Mail } from 'lucide-react';
+import { Lock, LogIn, Mail } from 'lucide-react';
 import { setCredentials } from '@/store/slices/authSlice';
+import BrandLogo from '@/components/BrandLogo';
 
 export default function CustomerSupportLoginPage() {
   const router = useRouter();
@@ -47,12 +48,10 @@ export default function CustomerSupportLoginPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#eef3f7] p-4">
+    <main className="flex min-h-screen items-center justify-center bg-[#F7F7FA] p-4">
       <div className="w-full max-w-md overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl">
-        <div className="bg-[#12324a] px-8 py-8 text-white">
-          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-md bg-[#1f9d8a]">
-            <Headphones className="h-7 w-7" />
-          </div>
+        <div className="bg-primary-600 px-8 py-8 text-white">
+          <BrandLogo className="mb-5 h-12 w-12 [filter:drop-shadow(0_0_2px_rgba(255,255,255,0.7))]" alt="Skaarvi Shop" />
           <h1 className="text-2xl font-bold">Customer Support</h1>
           <p className="mt-1 text-sm text-slate-300">Sign in to manage customer conversations and orders</p>
         </div>
@@ -63,17 +62,17 @@ export default function CustomerSupportLoginPage() {
             <label htmlFor="support-email" className="mb-2 block text-sm font-medium text-slate-700">Work email</label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-              <input id="support-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="w-full rounded-md border border-slate-300 py-3 pl-10 pr-3 text-slate-900 outline-none focus:border-[#1f9d8a]" autoComplete="username" required />
+              <input id="support-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="w-full rounded-md border border-slate-300 py-3 pl-10 pr-3 text-slate-900 outline-none focus:border-primary-600" autoComplete="username" required />
             </div>
           </div>
           <div>
             <label htmlFor="support-password" className="mb-2 block text-sm font-medium text-slate-700">Password</label>
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-              <input id="support-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="w-full rounded-md border border-slate-300 py-3 pl-10 pr-3 text-slate-900 outline-none focus:border-[#1f9d8a]" autoComplete="current-password" required />
+              <input id="support-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="w-full rounded-md border border-slate-300 py-3 pl-10 pr-3 text-slate-900 outline-none focus:border-primary-600" autoComplete="current-password" required />
             </div>
           </div>
-          <button type="submit" disabled={isSubmitting} className="flex w-full items-center justify-center gap-2 rounded-md bg-[#1f9d8a] px-4 py-3 font-semibold text-white hover:bg-[#178372] disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="submit" disabled={isSubmitting} className="flex w-full items-center justify-center gap-2 rounded-md bg-primary-600 px-4 py-3 font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60">
             <LogIn className="h-5 w-5" />
             {isSubmitting ? 'Signing in...' : 'Sign in to Support'}
           </button>

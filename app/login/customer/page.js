@@ -3,11 +3,12 @@
 import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useDispatch } from 'react-redux';
-import { ShoppingCart, Mail, ArrowRight, Loader2, AlertCircle, ArrowLeft, UserPlus, Lock } from 'lucide-react';
+import { Mail, ArrowRight, Loader2, AlertCircle, ArrowLeft, UserPlus, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { setCredentials } from '@/store/slices/authSlice';
 import { persistor } from '@/store';
 import { validateLoginIdentifier } from '@/backend/utils/registrationValidation';
+import BrandLogo from '@/components/BrandLogo';
 
 function CustomerLoginForm() {
   const router = useRouter();
@@ -117,7 +118,7 @@ function CustomerLoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-primary-600 flex items-center justify-center p-4">
       {/* Background Pattern */}
       <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGRlZnM+PHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTSAxMCAwIEwgMCAwIDAgMTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMSIgb3BhY2l0eT0iMC4xIi8+PC9wYXR0ZXJuPjwvZGVmcz48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSJ1cmwoI2dyaWQpIi8+PC9zdmc+')] opacity-30"></div>
 
@@ -136,8 +137,8 @@ function CustomerLoginForm() {
           {/* Header */}
           <div className="text-center space-y-4">
             {/* Icon */}
-            <div className="inline-flex p-4 bg-gradient-to-br from-blue-600 to-indigo-800 rounded-2xl">
-              <ShoppingCart className="w-10 h-10 text-white" />
+            <div className="inline-flex p-3">
+              <BrandLogo className="h-12 w-12" alt="Skaarvi Shop" />
             </div>
 
             {/* Title */}
@@ -201,7 +202,7 @@ function CustomerLoginForm() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-gradient-to-r from-blue-600 to-indigo-700 text-white py-3 rounded-lg font-semibold hover:from-blue-700 hover:to-indigo-800 focus:ring-4 focus:ring-blue-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full bg-primary-600 text-white py-3 rounded-lg font-semibold hover:bg-primary-700 focus:ring-4 focus:ring-primary-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {loading ? (
                   <>
@@ -219,13 +220,13 @@ function CustomerLoginForm() {
 
           {/* Reseller CTA */}
           <div className="pt-4 border-t border-gray-200">
-            <div className="bg-gradient-to-r from-pink-50 to-rose-50 p-4 rounded-lg border border-pink-200">
+            <div className="bg-primary-50 p-4 rounded-lg border border-primary-200">
               <p className="text-sm text-gray-700 font-medium mb-2">
                 Want to earn by reselling products?
               </p>
               <button
                 onClick={() => router.push('/register/reseller')}
-                className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-pink-600 to-rose-600 text-white py-2 px-4 rounded-lg font-semibold hover:from-pink-700 hover:to-rose-700 transition-all"
+                className="w-full inline-flex items-center justify-center gap-2 bg-primary-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-primary-700 transition-all"
               >
                 <UserPlus className="w-4 h-4" />
                 Become a Reseller
@@ -257,7 +258,7 @@ function CustomerLoginForm() {
 export default function CustomerLoginPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700 flex items-center justify-center">
+      <div className="min-h-screen bg-primary-600 flex items-center justify-center">
         <div className="text-white text-center">
           <Loader2 className="w-12 h-12 animate-spin mx-auto mb-4" />
           <p>Loading...</p>

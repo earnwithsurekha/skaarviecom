@@ -47,7 +47,10 @@ router.get('/', authMiddleware, adminOnly, async (req, res) => {
     // Build where clause
     const where = {};
     if (search) {
-      where.name = { [require('sequelize').Op.like]: `%${search}%` };
+      const { Op } = require('sequelize');
+      where[Op.or] = ['name', 'sku', 'brandName', 'description'].map((field) => ({
+        [field]: { [Op.like]: `%${search}%` },
+      }));
     }
     if (categoryId) where.categoryId = categoryId;
     if (manufacturerId) where.manufacturerId = manufacturerId;
@@ -124,13 +127,21 @@ router.put('/:id/pricing',
     body('resellerMargin')
       .isFloat({ min: 0 })
       .withMessage('Reseller margin must be a positive number')
+      .toFloat(),
+    body('mrp')
+      .optional({ nullable: true })
+      .isFloat({ min: 0.01, max: 9999999999.99 })
+      .withMessage('MRP must be a positive amount')
+      .bail()
+      .matches(/^\d{1,10}(\.\d{1,2})?$/)
+      .withMessage('MRP must have at most two decimal places')
       .toFloat()
   ],
   handleValidationErrors,
   async (req, res) => {
     try {
       const { id } = req.params;
-      const { skaarviMargin, resellerMargin } = req.body;
+      const { skaarviMargin, resellerMargin, mrp } = req.body;
 
       const product = await Product.findByPk(id);
       if (!product) {
@@ -144,13 +155,18 @@ router.put('/:id/pricing',
       const platformFee = 5;
       
       // Calculate final selling price
-      const sellingPrice = product.costPrice + parseFloat(skaarviMargin) + parseFloat(resellerMargin) + platformFee;
+      const sellingPrice = Math.round((Number.parseFloat(product.costPrice) + skaarviMargin + resellerMargin + platformFee) * 100) / 100;
+      const nextMrp = mrp === undefined ? product.mrp : mrp;
+      if (nextMrp !== null && nextMrp !== undefined && Number(nextMrp) < sellingPrice) {
+        return res.status(400).json({ status: 'error', message: 'MRP cannot be lower than the selling price' });
+      }
 
       // Update pricing fields
       await product.update({
         skaarviMargin: parseFloat(skaarviMargin),
         resellerMargin: parseFloat(resellerMargin),
-        sellingPrice: sellingPrice
+        sellingPrice: sellingPrice,
+        ...(mrp !== undefined ? { mrp } : {})
       });
 
       res.status(200).json({
@@ -205,6 +221,14 @@ router.patch('/:id/approve',
         });
       }
 
+      const manufacturer = await Manufacturer.findByPk(product.manufacturerId);
+      if (!manufacturer || manufacturer.approvalStatus !== 'approved') {
+        return res.status(409).json({ status: 'error', message: 'Approve seller registration before approving this product' });
+      }
+      const imageCount = await ProductImage.count({ where: { productId: product.id } });
+      if (!imageCount) {
+        return res.status(409).json({ status: 'error', message: 'Product requires at least one image before approval' });
+      }
       await product.update({ 
         status: PRODUCT_STATUS.APPROVED,
         rejectionReason: null

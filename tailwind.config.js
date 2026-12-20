@@ -1,4 +1,18 @@
 /** @type {import('tailwindcss').Config} */
+const brandPurple = {
+  50: '#f5f0fc',
+  100: '#ebe2f8',
+  200: '#d6c6ef',
+  300: '#bda3e4',
+  400: '#a47dd7',
+  500: '#5422A6',
+  600: '#5422A6',
+  700: '#431a86',
+  800: '#341568',
+  900: '#28104f',
+  950: '#1b0a36',
+};
+
 module.exports = {
   content: [
     './pages/**/*.{js,ts,jsx,tsx,mdx}',
@@ -31,18 +45,12 @@ module.exports = {
     },
     extend: {
       colors: {
-        primary: {
-          50: '#eef2ff',
-          100: '#e0e7ff',
-          200: '#c7d2fe',
-          300: '#a5b4fc',
-          400: '#818cf8',
-          500: '#6366f1',
-          600: '#4f46e5',
-          700: '#4338ca',
-          800: '#3730a3',
-          900: '#312e81',
-          950: '#1e1b4b',
+        primary: brandPurple,
+        // Existing blue utilities are used for primary actions across the app.
+        blue: brandPurple,
+        gray: {
+          50: '#F7F7FA',
+          900: '#171717',
         },
         success: {
           50: '#f0fdf4',

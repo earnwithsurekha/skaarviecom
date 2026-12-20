@@ -577,6 +577,12 @@ export default function AddProductPage() {
           setLoading(false);
           return;
         }
+        if (!/^\d+(?:\.\d{1,2})?$/.test(String(formData.weight)) || Number(formData.weight) < 0.01 || Number(formData.weight) > 999999.99) {
+          setOpenSections((previous) => ({ ...previous, shipping: true }));
+          setError('Enter a product weight between 0.01 and 999999.99 kg, with at most two decimal places');
+          setLoading(false);
+          return;
+        }
         if (usesSizeVariants && formData.sizeVariants.length === 0) {
           setError('Select at least one size and enter its available quantity');
           setLoading(false);
@@ -1506,17 +1512,24 @@ export default function AddProductPage() {
             <div className="grid grid-cols-1 gap-6">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: 'rgb(var(--color-text))' }}>Weight (kg)</label>
+                  <label htmlFor="product-weight" className="block text-sm font-medium mb-2" style={{ color: 'rgb(var(--color-text))' }}>Weight (kg) *</label>
                   <input
+                    id="product-weight"
                     type="number"
                     name="weight"
                     value={formData.weight}
                     onChange={handleInputChange}
                     step="0.01"
-                    min="0"
+                    min="0.01"
+                    max="999999.99"
+                    required
+                    aria-describedby="product-weight-help"
                     className="input"
                     placeholder="0.00"
                   />
+                  <p id="product-weight-help" className="mt-1 text-xs" style={{ color: 'rgb(var(--color-text-secondary))' }}>
+                    Required for delivery. Enter the weight of one product in kilograms.
+                  </p>
                 </div>
 
                 <div>

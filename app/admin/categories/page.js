@@ -22,6 +22,7 @@ export default function CategoriesManagementPage() {
   const [formData, setFormData] = useState({
     categoryName: '',
     description: '',
+    imageUrl: '',
     parentCategoryId: null,
     sortOrder: 0,
     status: 'active',
@@ -36,6 +37,7 @@ export default function CategoriesManagementPage() {
     categoryId: category.categoryId || category.id,
     categoryName: category.categoryName || category.name,
     description: category.description || '',
+    imageUrl: category.imageUrl || category.image_url || '',
     parentCategoryId: category.parentCategoryId || category.parent_id || null,
     sortOrder: category.sortOrder ?? category.sort_order ?? 0,
     status: category.status || (Number(category.is_active) === 1 ? 'active' : 'inactive'),
@@ -76,12 +78,13 @@ export default function CategoriesManagementPage() {
       errors.categoryName = 'Category name must be at least 3 characters';
     } else if (formData.categoryName.length > 100) {
       errors.categoryName = 'Category name must not exceed 100 characters';
-    } else if (!/^[a-zA-Z0-9\s\-_]+$/.test(formData.categoryName)) {
-      errors.categoryName = 'Category name can only contain letters, numbers, spaces, hyphens, and underscores';
     }
 
     if (formData.description && formData.description.length > 500) {
       errors.description = 'Description must not exceed 500 characters';
+    }
+    if (formData.imageUrl && !/^(https?:\/\/|\/(?!\/))/i.test(formData.imageUrl)) {
+      errors.imageUrl = 'Use an HTTP(S) URL or a local image path';
     }
 
     if (formData.sortOrder < 0 || formData.sortOrder > 9999) {
@@ -94,9 +97,11 @@ export default function CategoriesManagementPage() {
 
   const handleCreateCategory = () => {
     setModalMode('create');
+    setSelectedCategory(null);
     setFormData({
       categoryName: '',
       description: '',
+      imageUrl: '',
       parentCategoryId: null,
       sortOrder: 0,
       status: 'active',
@@ -111,6 +116,7 @@ export default function CategoriesManagementPage() {
     setFormData({
       categoryName: category.categoryName,
       description: category.description || '',
+      imageUrl: category.imageUrl || '',
       parentCategoryId: category.parentCategoryId || null,
       sortOrder: category.sortOrder || 0,
       status: category.status || 'active',
@@ -145,8 +151,10 @@ export default function CategoriesManagementPage() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          name: formData.categoryName,
+          ...(modalMode === 'create' || formData.categoryName.trim() !== selectedCategory.categoryName
+            ? { name: formData.categoryName.trim() } : {}),
           description: formData.description,
+          imageUrl: formData.imageUrl.trim() || null,
           parentId: formData.parentCategoryId,
           sortOrder: formData.sortOrder,
           isActive: formData.status === 'active',
@@ -511,6 +519,21 @@ export default function CategoriesManagementPage() {
               </div>
 
               <div>
+                <label htmlFor="category-image-url" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Image URL (Optional)
+                </label>
+                <input
+                  id="category-image-url"
+                  type="text"
+                  value={formData.imageUrl}
+                  onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                  placeholder="https://example.com/category.jpg"
+                />
+                {formErrors.imageUrl && <p className="mt-1 text-sm text-red-500">{formErrors.imageUrl}</p>}
+              </div>
+
+              <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Parent Category (Optional)
                 </label>
@@ -593,9 +616,9 @@ export default function CategoriesManagementPage() {
           onClose={() => setShowDeleteModal(false)}
           onConfirm={handleDelete}
           title="Delete Category"
-          message={`Are you sure you want to delete "${selectedCategory.categoryName}"? ${
+          message={`Are you sure you want to deactivate "${selectedCategory.categoryName}"? Subcategories will also be hidden. ${
             selectedCategory.productCount > 0
-              ? `This category has ${selectedCategory.productCount} product(s). Products will become uncategorized.`
+              ? `This category has ${selectedCategory.productCount} product(s); use Edit to change its status.`
               : 'This action cannot be undone.'
           }`}
           type="danger"

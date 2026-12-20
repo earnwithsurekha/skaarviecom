@@ -6,17 +6,18 @@ import { useDispatch, useSelector } from 'react-redux';
 import { 
   ArrowLeft, 
   Package, 
-  Truck, 
-  Shield, 
   Loader2,
-  ShoppingCart,
-  Star
+  ShoppingCart
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import ProductSaveButton from '@/components/product/ProductSaveButton';
 import ProductShareButton from '@/components/product/ProductShareButton';
 import ProductImageCarousel from '@/components/product/ProductImageCarousel';
 import ProductVariantSelector from '@/components/product/ProductVariantSelector';
+import ProductCard from '@/components/product/ProductCard';
+import ProductDelivery from '@/components/product/ProductDelivery';
+import ProductPolicies from '@/components/product/ProductPolicies';
+import ProductReviews from '@/components/product/ProductReviews';
 import { addToCart, getCartItemId } from '@/store/slices/cartSlice';
 import { getReferralCodeFromURL, saveReferralCodeToCookie, getReferralCodeFromStorage } from '@/lib/cartUtils';
 import { trackProductViewWithReferral } from '@/lib/referralTracking';
@@ -37,6 +38,7 @@ export default function CustomerProductDetailPage() {
   const { items: cartItems } = useSelector((state) => state.cart);
 
   const [product, setProduct] = useState(null);
+  const [relatedProducts, setRelatedProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState('');
@@ -50,8 +52,11 @@ export default function CustomerProductDetailPage() {
     && (!productUsesColors || variant.colorName === selectedColor)
   ));
   const availableStock = variants.length > 0
-    ? selectedVariant?.stockQuantity || 0
+    ? Math.min(Number(product?.stock) || 0, selectedVariant?.stockQuantity || 0)
     : product?.stock || 0;
+  const totalAvailable = variants.length
+    ? Math.min(Number(product?.stock) || 0, variants.reduce((total, variant) => total + Number(variant.stockQuantity), 0))
+    : Number(product?.stock) || 0;
 
   const productId = params.id;
 
@@ -81,6 +86,7 @@ export default function CustomerProductDetailPage() {
       
       if (result.status === 'success') {
         const { product: productData, images, videos } = result.data;
+        setRelatedProducts(result.data.relatedProducts || []);
         const normalizedImages = normalizeProductImages(images, getImageUrl);
 
         // Format product data with backend URL for images
@@ -94,6 +100,7 @@ export default function CustomerProductDetailPage() {
           })),
           catalog_url: getImageUrl(productData.catalog_url),
           brand: productData.brand_name || productData.brand || null,
+          mrp: Number(productData.mrp) || 0,
           sellingPrice: parseFloat(productData.selling_price) || 0,
           price: parseFloat(productData.selling_price) || 0,
           stock: productData.stock_quantity || 0,
@@ -108,10 +115,20 @@ export default function CustomerProductDetailPage() {
   };
 
   const handleAddToCart = () => {
-    if (!product) return;
+    if (!product) return false;
     if (variants.length > 0 && !selectedVariant) {
       toast.error('Please select an available size and color');
-      return;
+      return false;
+    }
+    if (availableStock < quantity) {
+      toast.error('The selected quantity is not available');
+      return false;
+    }
+    const existing = cartItems.find((item) => getCartItemId(item.productId, item.selectedSize, item.selectedColor) ===
+      getCartItemId(product.id, selectedVariant?.sizeLabel, selectedVariant?.colorName));
+    if (existing && existing.quantity + quantity > availableStock) {
+      toast.error('The selected quantity exceeds the available stock');
+      return false;
     }
     
     const referralCode = getReferralCodeFromStorage();
@@ -141,6 +158,7 @@ export default function CustomerProductDetailPage() {
     dispatch(addToCart(cartData));
     
     toast.success(`${product.name} added to cart!`);
+    return true;
   };
 
   const handleBuyNow = () => {
@@ -158,7 +176,7 @@ export default function CustomerProductDetailPage() {
     
     if (!existingItem) {
       // Only add to cart if it's not already there
-      handleAddToCart();
+      if (!handleAddToCart()) return;
     }
     
     // Navigate to checkout
@@ -169,7 +187,7 @@ export default function CustomerProductDetailPage() {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
-      maximumFractionDigits: 0,
+      maximumFractionDigits: 2,
     }).format(price);
   };
 
@@ -231,19 +249,19 @@ export default function CustomerProductDetailPage() {
               images={images}
               productName={product.name}
               resetKey={`${selectedSize}|${selectedColor}`}
-              imageFit="cover"
+              zoomEnabled
               aspectClassName="aspect-[4/3] sm:aspect-square"
             >
-              {product.stock <= 10 && product.stock > 0 && (
+              {totalAvailable <= 10 && totalAvailable > 0 && (
                 <div className="absolute top-4 left-4 text-sm font-bold px-3 py-1 rounded" style={{
                   backgroundColor: 'rgb(var(--color-warning))',
                   color: 'white'
                 }}>
-                  Only {product.stock} left
+                  Only {totalAvailable} left
                 </div>
               )}
               
-              {product.stock === 0 && (
+              {totalAvailable === 0 && (
                 <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
                   <span className="px-6 py-3 rounded-lg font-bold text-lg" style={{
                     backgroundColor: 'rgb(var(--color-danger))',
@@ -338,25 +356,13 @@ export default function CustomerProductDetailPage() {
               )}
             </div>
 
-            {/* Rating (placeholder) */}
-            <div className="flex items-center gap-2">
-              <div className="flex items-center">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Star
-                    key={star}
-                    className="h-5 w-5 fill-yellow-400 text-yellow-400"
-                  />
-                ))}
-              </div>
-              <span style={{ color: 'rgb(var(--color-text-secondary))' }}>(4.5)</span>
-            </div>
-
             {/* Pricing */}
             <div className="min-w-0 rounded-lg p-4 sm:p-6" style={{ backgroundColor: 'rgb(var(--color-surface))', border: '2px solid rgb(var(--color-border))' }}>
               <div className="flex items-baseline gap-3">
                 <span className="break-all text-3xl font-bold sm:text-4xl" style={{ color: 'rgb(var(--color-primary))' }}>
                   {formatPrice(product.sellingPrice || product.price)}
                 </span>
+                {product.mrp > 0 && <span className="text-sm text-gray-600">MRP {formatPrice(product.mrp)}</span>}
               </div>
             </div>
 
@@ -373,6 +379,7 @@ export default function CustomerProductDetailPage() {
                 setQuantity(1);
               }}
             />
+            <p className="text-sm">{totalAvailable > 0 ? `${totalAvailable} in stock` : 'Out of stock'}</p>
 
             {/* Quantity Selector */}
             <div className="flex items-center justify-between gap-4 sm:justify-start">
@@ -404,7 +411,7 @@ export default function CustomerProductDetailPage() {
             <div className="flex gap-3">
               <button
                 onClick={handleAddToCart}
-                disabled={product.stock === 0 || (variants.length > 0 && !selectedVariant)}
+                disabled={availableStock === 0 || (variants.length > 0 && !selectedVariant)}
                 className="flex-1 btn btn-outline flex items-center justify-center gap-2"
               >
                 <ShoppingCart className="h-5 w-5" />
@@ -412,7 +419,7 @@ export default function CustomerProductDetailPage() {
               </button>
               <button
                 onClick={handleBuyNow}
-                disabled={product.stock === 0 || (variants.length > 0 && !selectedVariant)}
+                disabled={availableStock === 0 || (variants.length > 0 && !selectedVariant)}
                 className="flex-1 btn btn-primary"
               >
                 Buy Now
@@ -440,22 +447,8 @@ export default function CustomerProductDetailPage() {
               </div>
             </div>
 
-            {/* Features */}
-            <div className="border-t pt-6" style={{ borderColor: 'rgb(var(--color-border))' }}>
-              <h3 className="text-lg font-semibold mb-4" style={{ color: 'rgb(var(--color-text))' }}>
-                Key Features
-              </h3>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex items-center gap-2" style={{ color: 'rgb(var(--color-text-secondary))' }}>
-                  <Truck className="h-5 w-5" />
-                  <span>Free Delivery</span>
-                </div>
-                <div className="flex items-center gap-2" style={{ color: 'rgb(var(--color-text-secondary))' }}>
-                  <Shield className="h-5 w-5" />
-                  <span>Secure Payment</span>
-                </div>
-              </div>
-            </div>
+            <ProductDelivery productId={product.id} />
+            <ProductPolicies seller={product.manufacturer_name} warranty={product.specifications?.warranty || product.specifications?.Warranty} />
           </div>
         </div>
 
@@ -503,13 +496,20 @@ export default function CustomerProductDetailPage() {
                 {Object.entries(product.specifications).map(([key, value]) => (
                   <div key={key} className="flex justify-between border-b pb-2" style={{ borderColor: 'rgb(var(--color-border))' }}>
                     <dt className="font-medium" style={{ color: 'rgb(var(--color-text))' }}>{key}</dt>
-                    <dd style={{ color: 'rgb(var(--color-text-secondary))' }}>{value}</dd>
+                    <dd style={{ color: 'rgb(var(--color-text-secondary))' }}>{value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')}</dd>
                   </div>
                 ))}
               </dl>
             </div>
           )}
         </div>
+        <ProductReviews productId={product.id} />
+        {relatedProducts.length > 0 && <section className="mt-8" aria-label="Related products">
+          <h2 className="mb-4 text-xl font-bold">Related Products</h2>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {relatedProducts.map((item) => <ProductCard key={item.id} detailsBasePath="/customer/products" product={{ ...item, imageUrl: getImageUrl(item.primary_image), sellingPrice: Number(item.selling_price), stock: item.stock_quantity }} />)}
+          </div>
+        </section>}
       </main>
     </div>
   );

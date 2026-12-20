@@ -28,7 +28,7 @@ router.get('/', async (req, res) => {
     const replacements = { resellerId, limit: parseInt(limit), offset };
 
     if (search) {
-      whereConditions += ' AND (p.name LIKE :search OR p.description LIKE :search)';
+      whereConditions += ' AND (p.name LIKE :search OR p.description LIKE :search OR p.sku LIKE :search OR p.brand_name LIKE :search OR m.brand_name LIKE :search OR c.name LIKE :search)';
       replacements.search = `%${search}%`;
     }
 
@@ -70,6 +70,9 @@ router.get('/', async (req, res) => {
         p.id,
         p.name,
         p.description,
+        p.sku,
+        p.brand_name,
+        m.brand_name as manufacturer_brand_name,
         p.selling_price,
         p.cost_price,
         p.reseller_margin,
@@ -86,6 +89,7 @@ router.get('/', async (req, res) => {
         END as stock_status
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
+      LEFT JOIN manufacturers m ON p.manufacturer_id = m.id
       WHERE ${whereConditions}
       ORDER BY ${orderBy}
       LIMIT :limit OFFSET :offset
@@ -98,6 +102,8 @@ router.get('/', async (req, res) => {
     const [countResult] = await sequelize.query(`
       SELECT COUNT(*) as total
       FROM products p
+      LEFT JOIN categories c ON p.category_id = c.id
+      LEFT JOIN manufacturers m ON p.manufacturer_id = m.id
       WHERE ${whereConditions}
     `, {
       replacements,

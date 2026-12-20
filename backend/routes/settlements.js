@@ -100,7 +100,7 @@ router.get('/:id', authMiddleware, manufacturerOnly, async (req, res) => {
     let orders = [];
 
     if (orderIds.length > 0) {
-      const [results] = await sequelize.query(`
+      const results = await sequelize.query(`
         SELECT 
           o.id,
           o.order_number,

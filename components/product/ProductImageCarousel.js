@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Package } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, ChevronRight, Package, Search, X } from 'lucide-react';
 
 const SWIPE_THRESHOLD = 40;
 
@@ -11,10 +12,12 @@ export default function ProductImageCarousel({
   resetKey = '',
   imageFit = 'contain',
   aspectClassName = 'aspect-square',
+  zoomEnabled = false,
   children,
 }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [imageError, setImageError] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
   const touchStartX = useRef(null);
   const activeImage = images[selectedIndex];
 
@@ -29,7 +32,15 @@ export default function ProductImageCarousel({
 
   useEffect(() => {
     setImageError(false);
+    setZoomed(false);
   }, [activeImage?.url]);
+
+  useEffect(() => {
+    if (!zoomed) return undefined;
+    const closeOnEscape = (event) => { if (event.key === 'Escape') setZoomed(false); };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [zoomed]);
 
   const showPrevious = () => {
     if (images.length < 2) return;
@@ -75,6 +86,12 @@ export default function ProductImageCarousel({
           </div>
         )}
 
+        {zoomEnabled && activeImage && !imageError && (
+          <button type="button" onClick={() => setZoomed(true)} aria-label="Zoom product image"
+            className="absolute bottom-3 left-3 rounded-full bg-black/70 p-2 text-white">
+            <Search className="h-5 w-5" />
+          </button>
+        )}
         {images.length > 1 && (
           <>
             <button
@@ -97,6 +114,19 @@ export default function ProductImageCarousel({
               {selectedIndex + 1} / {images.length}
             </span>
           </>
+        )}
+        {zoomed && activeImage && createPortal(
+          <div role="dialog" aria-modal="true" aria-label={`Zoomed image of ${productName}`}
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/90 p-4">
+            <button type="button" autoFocus onClick={() => setZoomed(false)} aria-label="Close zoomed image"
+              className="absolute right-4 top-4 z-10 rounded-full bg-white p-2 text-gray-900">
+              <X className="h-6 w-6" />
+            </button>
+            <div className="max-h-full w-full max-w-5xl overflow-auto">
+              <img src={activeImage.url} alt={`${productName} enlarged`} className="h-auto w-[150%] max-w-none" />
+            </div>
+          </div>,
+          document.body
         )}
 
         {children}

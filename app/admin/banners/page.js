@@ -37,8 +37,10 @@ export default function BannersPage() {
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [formData, setFormData] = useState({
     title: '',
+    ctaText: '',
+    displayLayout: 'image',
     description: '',
-    bannerType: 'homepage',
+    bannerType: 'promotional',
     linkUrl: '',
     linkType: 'none',
     linkId: '',
@@ -49,6 +51,9 @@ export default function BannersPage() {
     target: '_self',
     image: null,
     imagePreview: '',
+    mobileImage: null,
+    mobileImagePreview: '',
+    removeMobileImage: false,
   });
 
   useEffect(() => {
@@ -120,6 +125,8 @@ export default function BannersPage() {
       const formDataToSend = new FormData();
 
       formDataToSend.append('title', formData.title);
+      formDataToSend.append('ctaText', formData.ctaText);
+      formDataToSend.append('displayLayout', formData.displayLayout);
       formDataToSend.append('description', formData.description);
       formDataToSend.append('bannerType', formData.bannerType);
       formDataToSend.append('linkUrl', formData.linkUrl);
@@ -137,6 +144,8 @@ export default function BannersPage() {
         toast.error('Please select an image');
         return;
       }
+      if (formData.mobileImage) formDataToSend.append('mobileImage', formData.mobileImage);
+      if (formData.removeMobileImage) formDataToSend.append('removeMobileImage', 'true');
 
       const url = editingBanner 
         ? `/api/admin/banners/${editingBanner.id}`
@@ -152,7 +161,10 @@ export default function BannersPage() {
         body: formDataToSend,
       });
 
-      if (!response.ok) throw new Error('Failed to save banner');
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.message || 'Failed to save banner');
+      }
 
       toast.success(`Banner ${editingBanner ? 'updated' : 'created'} successfully`);
       setShowModal(false);
@@ -160,7 +172,7 @@ export default function BannersPage() {
       fetchBanners();
     } catch (error) {
       console.error('Save banner error:', error);
-      toast.error(`Failed to ${editingBanner ? 'update' : 'create'} banner`);
+      toast.error(error.message || `Failed to ${editingBanner ? 'update' : 'create'} banner`);
     }
   };
 
@@ -206,18 +218,23 @@ export default function BannersPage() {
     setEditingBanner(banner);
     setFormData({
       title: banner.title,
+      ctaText: banner.cta_text || '',
+      displayLayout: banner.display_layout || 'image',
       description: banner.description || '',
       bannerType: banner.banner_type,
       linkUrl: banner.link_url || '',
       linkType: banner.link_type || 'none',
       linkId: banner.link_id || '',
-      isActive: banner.is_active,
+      isActive: Boolean(Number(banner.is_active)),
       startDate: banner.start_date ? banner.start_date.split('T')[0] : '',
       endDate: banner.end_date ? banner.end_date.split('T')[0] : '',
       displayOrder: banner.display_order,
       target: banner.target || '_self',
       image: null,
       imagePreview: banner.image_url,
+      mobileImage: null,
+      mobileImagePreview: banner.mobile_image_url || '',
+      removeMobileImage: false,
     });
     setShowModal(true);
   };
@@ -237,8 +254,10 @@ export default function BannersPage() {
     setEditingBanner(null);
     setFormData({
       title: '',
+      ctaText: '',
+      displayLayout: 'image',
       description: '',
-      bannerType: 'homepage',
+      bannerType: 'promotional',
       linkUrl: '',
       linkType: 'none',
       linkId: '',
@@ -249,6 +268,9 @@ export default function BannersPage() {
       target: '_self',
       image: null,
       imagePreview: '',
+      mobileImage: null,
+      mobileImagePreview: '',
+      removeMobileImage: false,
     });
   };
 
@@ -483,7 +505,7 @@ export default function BannersPage() {
                             src={banner.image_url}
                             alt={banner.title}
                             fill
-                            className="object-cover"
+                            className="object-contain"
                           />
                         </div>
                         <div>
@@ -673,9 +695,36 @@ export default function BannersPage() {
                     </p>
                   )}
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Recommended: 1920 x 640 px (3:1). JPG, PNG, GIF, or WebP up to 5MB.
+                    Desktop image: JPG, PNG, GIF, or WebP up to 5MB. Image-only banners fill the area without cropping and may be stretched.
                   </p>
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="mobile-banner-image" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Mobile Image (Optional)
+                </label>
+                {formData.mobileImagePreview && (
+                  <div className="relative mb-2 h-40 w-full overflow-hidden border border-gray-200 bg-gray-100 dark:border-gray-700 dark:bg-gray-700">
+                    <Image src={formData.mobileImagePreview} alt="Mobile preview" fill className="object-contain" />
+                  </div>
+                )}
+                <input
+                  id="mobile-banner-image"
+                  type="file"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  onChange={(e) => {
+                    const file = e.target.files[0];
+                    if (file) setFormData({ ...formData, mobileImage: file, mobileImagePreview: URL.createObjectURL(file), removeMobileImage: false });
+                  }}
+                  className="block w-full text-sm text-gray-700 dark:text-gray-300"
+                />
+                {formData.mobileImagePreview && (
+                  <button type="button" className="mt-2 text-sm text-red-600" onClick={() => setFormData({ ...formData, mobileImage: null, mobileImagePreview: '', removeMobileImage: true })}>
+                    Remove mobile image
+                  </button>
+                )}
+                <p className="mt-1 text-xs text-gray-500">If omitted, the desktop image is used on mobile.</p>
               </div>
 
               {/* Title */}
@@ -692,6 +741,26 @@ export default function BannersPage() {
                   placeholder="Enter banner title"
                 />
               </div>
+
+              <div>
+                <label htmlFor="banner-layout" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Banner Layout</label>
+                <select id="banner-layout" value={formData.displayLayout}
+                  onChange={(e) => setFormData({ ...formData, displayLayout: e.target.value })}
+                  className="w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white">
+                  <option value="image">Display uploaded artwork</option>
+                  <option value="split">Headline and CTA beside artwork</option>
+                </select>
+                <p className="mt-1 text-xs text-gray-500">The image layout displays the complete uploaded artwork without added text, stretching it to fill the banner.</p>
+              </div>
+
+              {formData.displayLayout === 'split' && <div>
+                <label htmlFor="banner-cta" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">CTA Button Text *</label>
+                <input id="banner-cta" type="text" maxLength={80} value={formData.ctaText}
+                  onChange={(e) => setFormData({ ...formData, ctaText: e.target.value })}
+                  className="w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white"
+                  placeholder="Shop Now" />
+                <p className="mt-1 text-xs text-gray-500">CTA text and a destination link are required for this layout.</p>
+              </div>}
 
               {/* Description */}
               <div>
