@@ -2,6 +2,41 @@
 
 Full-stack Next.js 14 application with App Router, Tailwind CSS, and Redux for the Skaarvi Resell Marketplace manufacturer panel.
 
+## Login URLs
+
+See the [login URL guide](docs/LOGIN-URLS.md) for customer support, staff, admin,
+manufacturer/seller, reseller and customer sign-in paths, local links and
+production URL guidance.
+
+## Shared visual design
+
+The storefront and role portals share rounded surfaces, brand gradients and responsive
+navigation. Homepage sections remain admin-configured; product and earnings values are
+unchanged. Motion respects `prefers-reduced-motion`, including banner autoplay.
+Textbox focus indicators stay inside their boundaries. Shared presentation styles live
+in `app/globals.css`; `premium-hero`, `premium-heading` and `premium-stat` provide the
+coordinated dashboard and storefront treatments.
+
+### Clean homepage presentation
+
+The homepage keeps configured visibility and product-collection order, with category
+navigation and all active configured banners at the top, six featured category cards after the
+first non-empty product collection, and one enabled seller/reseller panel before
+support. Category sort order in the category admin selects the first six featured
+root categories; compact navigation shows the first five and links to the complete
+catalogue. No database migration or record changes are needed for this layout.
+
+Empty collections are omitted. Automatic collections preview up to six products
+not already displayed; explicitly assigned collections retain every available
+assigned product and its order. Product rows scroll horizontally with touch or
+keyboard access, and View all opens the catalogue or matching category.
+API failures remain visible rather than looking like empty collections.
+Shopping and partner-registration banners share the carousel in their configured
+order and schedule. Seller/reseller links also remain in the lower-page partner panel.
+Partner cards use distinct brand gradients, decorative glow motion and hover
+interactions, disabled for reduced-motion preferences. Registration destinations
+and admin visibility/title settings are unchanged.
+
 ## Shipping, site content, SEO and operational security
 
 Apply these **additive migrations to the intended database before deploying**:
@@ -33,6 +68,9 @@ Application deployment, production schema changes and infrastructure changes are
   `node scripts\setAdminPassword.js --apply`. This revokes prior sessions; it does not bypass MFA.
 - Email-only bypass login is disabled. Token purposes are now enforced; **all previously issued
   legacy tokens require a one-time re-login**.
+- Registration endpoints share a limit of 10 attempts per IP per hour, including invalid requests.
+  The default limiter is process-local; use an appropriately configured shared rate-limit store
+  and trusted-proxy settings before running multiple production instances.
 
 ### Shipping and returns
 

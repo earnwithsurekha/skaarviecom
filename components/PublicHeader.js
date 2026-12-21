@@ -308,16 +308,16 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-[#e7e1ef] bg-white">
+      <header className="premium-header sticky top-0 z-50 border-b border-[#e7e1ef] bg-white/95 shadow-sm backdrop-blur-xl">
         <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex w-full flex-wrap items-center justify-between">
             {/* Logo - Left Side */}
             <Link href="/" className="group flex h-16 flex-shrink-0 items-center gap-2 sm:gap-3">
-              <div className="flex h-10 w-10 items-center justify-center transition-transform duration-300 group-hover:scale-110 sm:h-11 sm:w-11">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 transition-all duration-300 group-hover:bg-purple-100 motion-safe:group-hover:rotate-3 motion-safe:group-hover:scale-105 sm:h-11 sm:w-11">
                 <BrandLogo className="h-9 w-9 sm:h-10 sm:w-10" />
               </div>
               <div className="min-w-0">
-                <p className="whitespace-nowrap text-lg font-extrabold tracking-tight text-[#5422A6] sm:text-2xl">Skaarvi Shop</p>
+                <p className="whitespace-nowrap bg-gradient-to-r from-[#341568] to-[#8655bd] bg-clip-text text-lg font-extrabold tracking-tight text-transparent sm:text-2xl">Skaarvi Shop</p>
                 <p className="hidden text-xs font-medium text-[#55505e] sm:block">Shop Smart. Live Better.</p>
               </div>
             </Link>
@@ -328,14 +328,14 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
 
             {/* Right Actions */}
             <div className="flex flex-shrink-0 items-center sm:gap-3">
-              <Link href={isAuthenticated ? '/customer/wishlist' : '/login/customer?redirect=%2Fcustomer%2Fwishlist'} aria-label="Wishlist" className="rounded-xl p-2 text-[#5422A6] hover:bg-purple-50">
+              <Link href={isAuthenticated ? '/customer/wishlist' : '/login/customer?redirect=%2Fcustomer%2Fwishlist'} aria-label="Wishlist" className="rounded-xl p-2 text-[#5422A6] transition-all duration-200 hover:bg-purple-50 motion-safe:hover:-translate-y-0.5">
                 <Heart className="h-5 w-5 sm:h-6 sm:w-6" />
               </Link>
               {/* Cart */}
               <Link
                 href={isAuthenticated && user?.role === 'customer' ? "/customer/cart" : "/cart"}
                 aria-label="Shopping cart"
-                className="relative rounded-xl p-2 text-[#5422A6] transition-all duration-300 hover:bg-purple-50 sm:p-2.5"
+                className="relative rounded-xl p-2 text-[#5422A6] transition-all duration-300 hover:bg-purple-50 motion-safe:hover:-translate-y-0.5 sm:p-2.5"
               >
                 <ShoppingCart className="h-5 w-5 sm:h-6 sm:w-6" />
                 {totalItems > 0 && (
@@ -375,7 +375,7 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
                     {/* Authenticated Dropdown */}
                     {showDropdown && (
                       <div 
-                        className="absolute right-0 mt-3 w-64 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700"
+                        className="absolute right-0 mt-3 w-64 rounded-2xl border border-gray-200 bg-white shadow-2xl motion-safe:animate-fade-in dark:border-gray-700 dark:bg-gray-800"
                         style={{ 
                           zIndex: 10000,
                           position: 'absolute',
@@ -478,7 +478,7 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
                     {/* Guest Dropdown Menu */}
                     {showDropdown && (
                   <div 
-                    className="absolute right-0 mt-3 w-72 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700"
+                    className="absolute right-0 mt-3 w-72 rounded-2xl border border-gray-200 bg-white shadow-2xl motion-safe:animate-fade-in dark:border-gray-700 dark:bg-gray-800"
                     style={{ 
                       zIndex: 10000,
                       position: 'absolute',
@@ -555,10 +555,10 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
             </div>
           </div>
           <nav aria-label="Shopping links" className="flex items-center gap-5 overflow-x-auto border-t border-gray-100 py-2 text-sm font-medium text-[#171717]">
-            <Link href={isAuthenticated ? '/customer/orders' : '/login/customer?redirect=%2Fcustomer%2Forders'} className="shrink-0 hover:text-[#5422A6]">Track Order</Link>
-            <Link href="/manufacturer/register" className="shrink-0 hover:text-[#5422A6]">Become a Seller</Link>
-            <Link href="/register/reseller" className="shrink-0 hover:text-[#5422A6]">Become a Reseller</Link>
-            <Link href="/information/help-centre" className="shrink-0 hover:text-[#5422A6]">Help Centre</Link>
+            <Link href={isAuthenticated ? '/customer/orders' : '/login/customer?redirect=%2Fcustomer%2Forders'} className="storefront-nav-link">Track Order</Link>
+            <Link href="/manufacturer/register" className="storefront-nav-link">Become a Seller</Link>
+            <Link href="/register/reseller" className="storefront-nav-link">Become a Reseller</Link>
+            <Link href="/information/help-centre" className="storefront-nav-link">Help Centre</Link>
           </nav>
         </div>
       </header>

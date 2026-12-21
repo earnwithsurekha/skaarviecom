@@ -17,6 +17,10 @@ const authLimit = require('express-rate-limit')({
   message: { status: 'error', message: 'Too many sign-in attempts. Try again later.' },
 });
 router.use(['/login', '/send-otp', '/verify-otp', '/admin/verify-otp', '/refresh'], authLimit);
+router.use('/register', require('express-rate-limit')({
+  windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+  message: { status: 'error', message: 'Too many registration attempts. Try again later.' },
+}));
 router.use('/login-bypass', (req, res) => res.status(410).json({
   status: 'error', message: 'Email-only login has been removed. Use a password or verified email code.',
 }));

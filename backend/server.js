@@ -51,16 +51,9 @@ const limiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Apply rate limiting only to auth endpoints (excluding registration)
+// Login and logout have an additional limiter; registration is limited by the auth router.
 app.use('/api/auth/login', limiter);
 app.use('/api/auth/logout', limiter);
-// Registration rate limiting removed for development/testing
-// const registrationLimiter = rateLimit({
-//   windowMs: 60 * 60 * 1000, // 1 hour
-//   max: 5, // 5 registrations per hour per IP
-//   message: { status: 'error', message: 'Too many registration attempts, please try again later.' },
-// });
-// app.use('/api/auth/register', registrationLimiter);
 
 // Body parsing middleware
 app.post('/api/payments/cashfree/webhook',express.raw({ type:'application/json',limit:'1mb' }),

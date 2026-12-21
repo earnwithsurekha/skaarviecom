@@ -1,9 +1,8 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import {
-  Baby, ChevronDown, CookingPot, Dumbbell, Footprints, Heart, Laptop,
+  Baby, CookingPot, Dumbbell, Footprints, Heart, Laptop, LayoutGrid,
   Package, Shirt, ShoppingBag, ShoppingBasket, Smartphone,
 } from 'lucide-react';
 
@@ -21,64 +20,22 @@ const icons = {
   'daily-essentials': ShoppingBasket,
 };
 
+export const getCategoryIcon = (slug) => icons[slug] || Package;
+
 export default function HomepageCategories({ categories }) {
-  const [expandedId, setExpandedId] = useState(null);
-  const expanded = categories.find((category) => category.id === expandedId);
-
-  if (!categories.length) return null;
-
   return (
     <nav aria-label="Shop by category" className="border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-      <div className="overflow-x-auto">
-        <div className="mx-auto flex w-max min-w-full justify-start gap-2 px-4 py-3 lg:justify-center lg:px-8">
-          {categories.map((category) => {
-            const Icon = icons[category.slug] || Package;
-            const hasChildren = category.children?.length > 0;
-            return (
-              <div key={category.id} className="w-24 flex-none text-center sm:w-28">
-                <Link
-                  href={`/products?${new URLSearchParams({ category: category.id })}`}
-                  className="flex flex-col items-center gap-1 rounded-lg p-1 text-xs font-medium text-gray-800 hover:text-[#5422A6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5422A6] dark:text-gray-100 sm:text-sm"
-                >
-                  <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-purple-50 text-[#5422A6]">
-                    {category.imageUrl ? (
-                      <img src={category.imageUrl} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <Icon aria-hidden="true" className="h-6 w-6" />
-                    )}
-                  </span>
-                  <span className="min-h-8 leading-4">{category.name}</span>
-                </Link>
-                {hasChildren && (
-                  <button
-                    type="button"
-                    aria-label={`${expandedId === category.id ? 'Hide' : 'Show'} ${category.name} subcategories`}
-                    aria-expanded={expandedId === category.id}
-                    onClick={() => setExpandedId(expandedId === category.id ? null : category.id)}
-                    className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-[#5422A6] hover:bg-purple-50"
-                  >
-                    Explore <ChevronDown aria-hidden="true" className={`h-3 w-3 ${expandedId === category.id ? 'rotate-180' : ''}`} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
+      <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 py-1 lg:px-8">
+        <Link href="/products" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[#5422A6] hover:bg-purple-50 dark:text-purple-300 dark:hover:bg-gray-700">
+          <LayoutGrid aria-hidden="true" className="h-4 w-4" /> All Categories
+        </Link>
+        {categories.slice(0, 5).map((category) => (
+          <Link key={category.id} href={`/products?${new URLSearchParams({ category: category.id })}`}
+            className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-purple-50 hover:text-[#5422A6] dark:text-gray-200 dark:hover:bg-gray-700">
+            {category.name}
+          </Link>
+        ))}
       </div>
-      {expanded && expanded.children?.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-4 py-3 dark:border-gray-700 lg:px-8">
-          <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">{expanded.name}:</span>
-          {expanded.children.map((child) => (
-            <Link
-              key={child.id}
-              href={`/products?${new URLSearchParams({ category: child.id })}`}
-              className="rounded-full bg-[#F7F7FA] px-3 py-1.5 text-sm text-gray-800 hover:text-[#5422A6] dark:bg-gray-700 dark:text-gray-100"
-            >
-              {child.name}
-            </Link>
-          ))}
-        </div>
-      )}
     </nav>
   );
 }

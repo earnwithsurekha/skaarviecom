@@ -125,10 +125,10 @@ export default function ProductCard({
   };
 
   return (
-    <article className="relative flex h-full w-full flex-col overflow-hidden rounded-lg border border-gray-200 bg-white transition-colors dark:border-gray-700 dark:bg-gray-800">
+    <article className="group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-purple-100 bg-white shadow-card transition-[box-shadow,transform,border-color] duration-300 hover:border-purple-300 hover:shadow-card-hover motion-safe:hover:-translate-y-1 dark:border-gray-700 dark:bg-gray-800">
       {/* Product Image */}
       <div 
-        className="group relative aspect-square overflow-hidden bg-gray-100 dark:bg-gray-700"
+        className="group relative aspect-square overflow-hidden bg-gradient-to-br from-purple-50 via-gray-50 to-orange-50 dark:from-gray-700 dark:via-gray-700 dark:to-gray-800"
       >
         {product.imageUrl && !imageError ? (
           <>
@@ -246,10 +246,10 @@ export default function ProductCard({
           type="button"
           onClick={handleAddToCart}
           disabled={adding || !stockKnown || stockCount === 0}
-          className={`mt-auto min-h-11 w-full rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+          className={`mt-auto min-h-11 w-full rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
             !stockKnown || stockCount === 0
               ? 'bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 cursor-not-allowed'
-              : storefront ? 'bg-[#5422A6] hover:bg-[#431a86] text-white' : 'bg-blue-600 hover:bg-blue-700 text-white'
+              : storefront ? 'bg-gradient-to-r from-[#5422A6] to-[#7544b5] text-white shadow-sm hover:from-[#431a86] hover:to-[#5422A6]' : 'bg-blue-600 hover:bg-blue-700 text-white'
           }`}
         >
           {adding ? <Loader2 className="mx-auto h-5 w-5 animate-spin" aria-label="Checking availability" /> :

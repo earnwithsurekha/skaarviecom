@@ -23,6 +23,18 @@ beforeEach(() => {
   database.query.mockResolvedValue([{ id: 'customer-1' }]);
 });
 
+test('coupon validation returns the server-calculated fee and shipping breakdown', async () => {
+  database.query.mockImplementation(async (sql) => {
+    if (sql.includes('FROM products p')) return [{ id: 'p1', selling_price: '250.00' }];
+    if (sql.includes('FROM admin_coupons')) return [{ code: 'SAVE', discount_type: 'fixed', discount_value: 20, minimum_spend: 0 }];
+    return [];
+  });
+  const response = await request(app).post('/customer/coupons/validate')
+    .set('Authorization', 'Bearer test').send({ code: 'SAVE', items: [{ productId: 'p1', quantity: 2 }] });
+  expect(response.status).toBe(200);
+  expect(response.body.data).toMatchObject({ subtotal: 500, shipping: 50, platformFee: 10, discount: 20, total: 540 });
+});
+
 test.each([
   [false, 409],
   [null, 503],

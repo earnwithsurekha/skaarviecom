@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useSelector, useDispatch } from 'react-redux';
 import { ShoppingCart, Trash2, Plus, Minus, ArrowRight, ArrowLeft, Package, Tag, Home } from 'lucide-react';
 import { removeFromCart, updateQuantity, clearCart, getCartItemId } from '@/store/slices/cartSlice';
-import { formatPrice } from '@/lib/cartUtils';
+import { formatCurrency as formatPrice } from '@/lib/utils';
 import PublicHeader from '@/components/PublicHeader';
 import Footer from '@/components/Footer';
 import toast from 'react-hot-toast';
@@ -12,7 +12,7 @@ import toast from 'react-hot-toast';
 export default function CartPage() {
   const router = useRouter();
   const dispatch = useDispatch();
-  const { items, subtotal, totalItems, shipping, total, referralCode } = useSelector((state) => state.cart);
+  const { items, subtotal, totalItems, shipping, platformFee, total, referralCode } = useSelector((state) => state.cart);
   const { isAuthenticated } = useSelector((state) => state.auth);
 
   const handleRemoveItem = (cartItemId, productName) => {
@@ -248,6 +248,10 @@ export default function CartPage() {
                         formatPrice(shipping)
                       )}
                     </span>
+                  </div>
+                  <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                    <span>Platform fee</span>
+                    <span className="font-semibold">{formatPrice(platformFee)}</span>
                   </div>
                   {shipping > 0 && (
                     <p className="text-xs text-gray-500 dark:text-gray-400">

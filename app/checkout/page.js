@@ -21,12 +21,13 @@ import {
 } from 'lucide-react';
 import { clearCart } from '@/store/slices/cartSlice';
 import { persistor } from '@/store';
-import { formatPrice } from '@/lib/cartUtils';
+import { formatCurrency as formatPrice } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import BrandLogo from '@/components/BrandLogo';
 import CheckoutDeliveryCheck from '@/components/CheckoutDeliveryCheck';
 import useDeliveryCheck from '@/hooks/useDeliveryCheck';
 import { checkoutRetryKey } from '@/lib/cashfreeCheckout';
+import { getCheckoutSummary } from '@/lib/checkoutSummary.mjs';
 
 const gstStates = [['01','Jammu and Kashmir'],['02','Himachal Pradesh'],['03','Punjab'],['04','Chandigarh'],['05','Uttarakhand'],['06','Haryana'],['07','Delhi'],['08','Rajasthan'],['09','Uttar Pradesh'],['10','Bihar'],['11','Sikkim'],['12','Arunachal Pradesh'],['13','Nagaland'],['14','Manipur'],['15','Mizoram'],['16','Tripura'],['17','Meghalaya'],['18','Assam'],['19','West Bengal'],['20','Jharkhand'],['21','Odisha'],['22','Chhattisgarh'],['23','Madhya Pradesh'],['24','Gujarat'],['26','Dadra and Nagar Haveli and Daman and Diu'],['27','Maharashtra'],['29','Karnataka'],['30','Goa'],['31','Lakshadweep'],['32','Kerala'],['33','Tamil Nadu'],['34','Puducherry'],['35','Andaman and Nicobar Islands'],['36','Telangana'],['37','Andhra Pradesh'],['38','Ladakh']];
 
@@ -34,7 +35,7 @@ export default function CheckoutPage() {
   const router = useRouter();
   const dispatch = useDispatch();
   
-  const { items, total, subtotal, shipping, referralCode } = useSelector((state) => state.cart);
+  const { items, total, subtotal, shipping, platformFee, referralCode } = useSelector((state) => state.cart);
   const { isAuthenticated, user } = useSelector((state) => state.auth);
   const hasCustomerSession = isAuthenticated && (
     user?.role === 'customer' || Boolean(user?.customerId)
@@ -49,6 +50,7 @@ export default function CheckoutPage() {
   const [couponLoading, setCouponLoading] = useState(false);
   const [online,setOnline]=useState({enabled:false,message:'Checking online payment availability...'});
   const [serverQuote,setServerQuote]=useState(null),[quoteError,setQuoteError]=useState('');
+  const summary = getCheckoutSummary({ subtotal, shipping, platformFee, total }, coupon, serverQuote);
   
   // Auth form states
   const [email, setEmail] = useState('');
@@ -674,21 +676,31 @@ export default function CheckoutPage() {
               <div className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-4 mb-6">
                 <div className="flex justify-between text-gray-600 dark:text-gray-400">
                   <span>Subtotal</span>
-                  <span className="font-semibold">{formatPrice(subtotal)}</span>
+                  <span className="font-semibold">{formatPrice(summary.subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-gray-600 dark:text-gray-400">
                   <span>Shipping</span>
                   <span className="font-semibold">
-                    {shipping === 0 ? (
+                    {summary.shipping === 0 ? (
                       <span className="text-green-600 dark:text-green-400">FREE</span>
                     ) : (
-                      formatPrice(shipping)
+                      formatPrice(summary.shipping)
                     )}
                   </span>
                 </div>
+                <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                  <span>Platform fee</span>
+                  <span className="font-semibold">{formatPrice(summary.platformFee)}</span>
+                </div>
+                {summary.discount > 0 && <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                  <span>Discount</span><span className="font-semibold">-{formatPrice(summary.discount)}</span>
+                </div>}
+                {summary.additionalTax > 0 && <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                  <span>Additional GST</span><span className="font-semibold">{formatPrice(summary.additionalTax)}</span>
+                </div>}
                 <div className="flex justify-between text-lg font-bold text-gray-900 dark:text-white border-t border-gray-200 dark:border-gray-700 pt-3">
                   <span>Total</span>
-                  <span>{formatPrice(serverQuote ? serverQuote.total : coupon ? coupon.total : total)}</span>
+                  <span>{formatPrice(summary.total)}</span>
                 </div>
                 {serverQuote?.gstEnabled && <p className="my-2 text-sm">Configured GST: {formatPrice(serverQuote.tax)} (inclusive/exclusive as approved). Supplier invoices become available after payment confirmation.</p>}
                 {quoteError && <p role="alert" className="my-2 text-sm text-red-600">{quoteError}</p>}

@@ -157,9 +157,9 @@ export default function ResellerDashboard() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+          <h1 className="premium-heading text-2xl font-bold text-gray-900 dark:text-white sm:text-3xl">
             Reseller Dashboard
           </h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">
@@ -179,23 +179,23 @@ export default function ResellerDashboard() {
       </div>
 
       {/* Today's Performance Hero Card */}
-      <div className="bg-gradient-to-r from-green-500 to-emerald-600 dark:from-green-600 dark:to-emerald-700 rounded-xl p-8 text-white shadow-lg">
+      <div className="premium-hero p-6 text-white sm:p-10">
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
-            <p className="text-green-100 text-sm font-medium mb-2">Today's Earnings</p>
-            <p className="text-4xl font-bold mb-1">₹{stats?.todayEarnings?.toFixed(2) || '0.00'}</p>
-            <p className="text-green-100 text-sm">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-[#ffcfaa]">Today's Earnings</p>
+            <p className="mb-2 text-4xl font-bold tracking-tight sm:text-5xl">₹{stats?.todayEarnings?.toFixed(2) || '0.00'}</p>
+            <p className="text-sm text-purple-100">
               Keep sharing to earn more! 🚀
             </p>
           </div>
-          <div className="flex gap-6">
+          <div className="flex max-w-full flex-wrap gap-5 rounded-2xl border border-white/15 bg-white/10 p-5">
             <div className="text-center">
-              <p className="text-green-100 text-xs mb-1">This Month</p>
+              <p className="text-purple-100 text-xs mb-1">This Month</p>
               <p className="text-2xl font-bold">₹{stats?.monthEarnings?.toFixed(2) || '0.00'}</p>
             </div>
-            <div className="h-16 w-px bg-green-400/30"></div>
+            <div aria-hidden="true" className="h-16 w-px bg-white/20"></div>
             <div className="text-center">
-              <p className="text-green-100 text-xs mb-1">Lifetime</p>
+              <p className="text-purple-100 text-xs mb-1">Lifetime</p>
               <p className="text-2xl font-bold">₹{stats?.totalEarnings?.toFixed(2) || '0.00'}</p>
             </div>
           </div>
@@ -209,7 +209,7 @@ export default function ResellerDashboard() {
           return (
             <div
               key={index}
-              className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow"
+              className="premium-stat border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800"
             >
               <div className="flex items-center justify-between mb-4">
                 <div className={`${stat.bgColor} p-3 rounded-lg`}>
@@ -217,13 +217,13 @@ export default function ResellerDashboard() {
                 </div>
               </div>
               <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
+                <p className="mb-1 text-sm font-medium" style={{ color: 'rgb(var(--color-text-secondary))' }}>
                   {stat.title}
                 </p>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white mb-1">
+                <p className="mb-1 text-2xl font-bold" style={{ color: 'rgb(var(--color-text))' }}>
                   {stat.value}
                 </p>
-                <p className="text-xs text-gray-500 dark:text-gray-500">
+                <p className="text-xs" style={{ color: 'rgb(var(--color-text-secondary))' }}>
                   {stat.subtitle}
                 </p>
                 {stat.trend && (

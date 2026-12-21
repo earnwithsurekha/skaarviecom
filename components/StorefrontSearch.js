@@ -84,7 +84,7 @@ export default function StorefrontSearch({ value, onChange }) {
 
   return (
     <div ref={containerRef} className="relative w-full">
-      <form onSubmit={submit} role="search" className="flex h-11 overflow-hidden rounded-lg border border-[#ded7e8] bg-[#F7F7FA] focus-within:border-[#5422A6]">
+      <form onSubmit={submit} role="search" className="flex h-11 overflow-hidden rounded-xl border border-[#ded7e8] bg-[#F7F7FA] transition-shadow focus-within:border-[#5422A6] focus-within:ring-2 focus-within:ring-inset focus-within:ring-[#5422A6]">
         <input
           type="search"
           value={query}
@@ -101,7 +101,7 @@ export default function StorefrontSearch({ value, onChange }) {
           autoComplete="off"
           className="min-w-0 flex-1 bg-transparent px-4 text-sm text-[#171717] outline-none"
         />
-        <button type="submit" aria-label="Search" className="grid w-12 place-items-center bg-[#FF9100] text-[#171717] hover:bg-orange-400">
+        <button type="submit" aria-label="Search" className="grid w-12 place-items-center rounded-none bg-[#FF9100] text-[#171717] hover:bg-orange-400">
           <Search className="h-5 w-5" />
         </button>
       </form>

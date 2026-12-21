@@ -11,6 +11,7 @@ router.get('/homepage-sections', async (req, res) => {
       key: section.key,
       title: section.title,
       type: section.type,
+      ...(section.type === 'products' ? { selectionMode: section.productIds.length ? 'assigned' : 'automatic' } : {}),
       ...(section.categorySlug ? { categorySlug: section.categorySlug } : {}),
       products: section.type === 'products' ? await getSectionProducts(sequelize, section) : [],
     })));

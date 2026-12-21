@@ -26,6 +26,18 @@ test('returns visible homepage sections in order and excludes hidden sections', 
   expect(response.status).toBe(200);
   expect(response.body.data.sections.map((section) => section.key)).toEqual(['new_arrivals', 'promotional_banners']);
   expect(response.body.data.sections[0].products).toEqual([{ id: 'product-1', name: 'Cooker' }]);
+  expect(response.body.data.sections[0].selectionMode).toBe('automatic');
+});
+
+test('identifies admin-assigned collections so storefront curation preserves them', async () => {
+  sequelize.query
+    .mockResolvedValueOnce([{ section_key: 'new_arrivals', sort_order: 0, is_visible: 1 }])
+    .mockResolvedValueOnce([{ section_key: 'new_arrivals', product_id: 'product-1', name: 'Cooker' }])
+    .mockResolvedValueOnce([{ id: 'product-1', name: 'Cooker' }]);
+  const response = await request(app).get('/api/public/homepage-sections');
+  expect(response.status).toBe(200);
+  expect(response.body.data.sections[0].selectionMode).toBe('assigned');
+  expect(response.body.data.sections[0].products.map((product) => product.id)).toEqual(['product-1']);
 });
 
 test('brand and category searches use the same filters for results and pagination', async () => {

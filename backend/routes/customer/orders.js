@@ -20,7 +20,10 @@ router.post('/coupons/validate', authMiddleware, async (req, res) => {
     const quote = await quoteCheckout(req.body.items, sequelize);
     const code = typeof req.body.code === 'string' ? req.body.code.trim().toUpperCase() : '';
     const discount = await couponDiscount(code, quote.subtotal, sequelize);
-    return res.json({ status: 'success', data: { code, discount, subtotal: quote.subtotal, total: quote.total - discount } });
+    return res.json({ status: 'success', data: {
+      code, discount, subtotal: quote.subtotal, shipping: quote.shippingFee,
+      platformFee: quote.platformFee, total: quote.total - discount,
+    } });
   } catch (error) {
     console.error('Coupon validation failed:', error);
     return res.status(error.statusCode || 500).json({ status: 'error', message: error.statusCode ? error.message : 'Unable to validate coupon' });

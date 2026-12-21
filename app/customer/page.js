@@ -218,7 +218,7 @@ export default function CustomerDashboard() {
   return (
     <div className="space-y-5 sm:space-y-8">
       {/* Welcome Header */}
-      <div className="rounded-lg bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-700 p-5 text-white sm:p-8">
+      <div className="premium-hero p-6 text-white sm:p-10">
         <h1 className="mb-1 text-xl font-bold sm:mb-2 sm:text-3xl">
           Welcome back, {user?.name || user?.full_name || 'Customer'}! 👋
         </h1>
@@ -227,7 +227,7 @@ export default function CustomerDashboard() {
         </p>
         <Link
           href="/customer/products"
-          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-blue-700"
+          className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#ffb16c] px-5 py-3 text-sm font-semibold text-[#28104f] transition-colors hover:bg-orange-200"
         >
           Start shopping
           <ArrowRight className="h-4 w-4" />
@@ -315,7 +315,7 @@ export default function CustomerDashboard() {
           return (
             <div
               key={stat.title}
-              className="card p-4 transition-colors sm:p-6"
+              className="card premium-stat p-4 transition-colors sm:p-6"
             >
               <div className="flex items-start justify-between">
                 <div>

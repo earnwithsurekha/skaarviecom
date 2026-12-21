@@ -484,11 +484,12 @@ export default function PublicProductPage() {
                     Return requests for delivered orders are subject to the 7-day order return process.
                   </p>
                 </div>
-                <ProductReviews productId={product.id} />
               </div>
             )}
           </div>
         </div>
+
+        <ProductReviews productId={product.id} />
 
         {/* Related Products */}
         {relatedProducts.length > 0 && (

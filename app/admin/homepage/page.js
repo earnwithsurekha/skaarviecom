@@ -134,7 +134,7 @@ export default function AdminHomepagePage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Homepage Sections</h1>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Reorder or hide sections and choose products. Header and footer remain fixed.</p>
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Reorder product collections, hide sections and choose products. Header and footer remain fixed.</p>
         </div>
         <button type="button" onClick={save} disabled={saving} className="bg-[#5422A6] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">
           {saving ? 'Saving...' : 'Save changes'}
@@ -142,6 +142,13 @@ export default function AdminHomepagePage() {
       </div>
       <p className="text-sm text-gray-600 dark:text-gray-300">
         Product sections use automatic selections until products are assigned. Trending uses product views or the trending flag; best sellers use recorded sales.
+      </p>
+      <p className="text-sm text-gray-600 dark:text-gray-300">
+        The storefront places category navigation and all active configured banners first, featured categories after the first product collection,
+        and a combined seller/reseller panel before support. Visibility settings still apply. Empty collections are hidden;
+        automatic previews show up to six products not already shown, while assigned products keep their full selection and order.
+        The first six root categories in category sort order are featured; the navigation shows the first five plus All Categories.
+        Both shopping and partner-registration banners are shown in their configured order and schedule.
       </p>
       <div className="space-y-3">
         {sections.map((section, index) => (

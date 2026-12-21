@@ -20,30 +20,11 @@ module.exports = {
     './app/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   theme: {
-    borderRadius: {
-      none: '0px',
-      sm: '0px',
-      DEFAULT: '0px',
-      md: '0px',
-      lg: '0px',
-      xl: '0px',
-      '2xl': '0px',
-      '3xl': '0px',
-      full: '9999px',
-    },
-    boxShadow: {
-      sm: 'none',
-      DEFAULT: 'none',
-      md: 'none',
-      lg: 'none',
-      xl: 'none',
-      '2xl': 'none',
-      inner: 'none',
-      none: 'none',
-      card: 'none',
-      'card-hover': 'none',
-    },
     extend: {
+      boxShadow: {
+        card: '0 8px 24px -12px rgba(45, 20, 75, 0.18)',
+        'card-hover': '0 18px 36px -16px rgba(45, 20, 75, 0.28)',
+      },
       colors: {
         primary: brandPurple,
         // Existing blue utilities are used for primary actions across the app.
