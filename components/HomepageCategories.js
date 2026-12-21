@@ -25,7 +25,7 @@ export const getCategoryIcon = (slug) => icons[slug] || Package;
 export default function HomepageCategories({ categories }) {
   return (
     <nav aria-label="Shop by category" className="border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-      <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 py-1 lg:px-8">
+      <div className="flex w-full items-center gap-1 overflow-x-auto px-4 py-1 lg:px-6">
         <Link href="/products" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[#5422A6] hover:bg-purple-50 dark:text-purple-300 dark:hover:bg-gray-700">
           <LayoutGrid aria-hidden="true" className="h-4 w-4" /> All Categories
         </Link>

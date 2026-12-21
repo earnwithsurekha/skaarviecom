@@ -37,6 +37,11 @@ Partner cards use distinct brand gradients, decorative glow motion and hover
 interactions, disabled for reduced-motion preferences. Registration destinations
 and admin visibility/title settings are unchanged.
 
+Product detail pages display a notice and disable search indexing when the optional
+product metadata service is temporarily unavailable; the product API still determines
+whether details can load. Investigate backend site-service errors and verify that
+`SITE_URL` is the production HTTPS origin. A missing product still returns not found.
+
 ## Shipping, site content, SEO and operational security
 
 Apply these **additive migrations to the intended database before deploying**:

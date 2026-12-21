@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation';
-import { publicProductSeo, productMetadata, ProductStructuredData } from '@/lib/storefrontSeo';
+import { publicProductSeo, productMetadata, ProductStructuredData, ProductSeoUnavailableNotice } from '@/lib/storefrontSeo';
 export async function generateMetadata({ params }) { return productMetadata(await publicProductSeo(params.id)); }
 export default async function ProductLayout({ children, params }) {
-  const data = await publicProductSeo(params.id);
-  if (!data) notFound();
-  return <><ProductStructuredData data={data} />{children}</>;
+  const result = await publicProductSeo(params.id);
+  if (result.status === 'not_found') notFound();
+  return <>{result.status === 'available' ? <ProductStructuredData data={result.data} /> : <ProductSeoUnavailableNotice />}{children}</>;
 }
