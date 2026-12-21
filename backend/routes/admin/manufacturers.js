@@ -17,18 +17,22 @@ router.get('/', authMiddleware, adminOnly, async (req, res) => {
     const replacements = { limit: Number.parseInt(limit), offset };
 
     if (status !== 'all') {
-      statusFilter = 'AND m.approvalStatus = :status';
+      statusFilter = 'AND m.approval_status = :status';
       replacements.status = status;
     }
 
     if (search) {
-      searchFilter = 'AND (m.companyName LIKE :search OR m.brandName LIKE :search OR u.email LIKE :search)';
+      searchFilter = 'AND (m.company_name LIKE :search OR m.brand_name LIKE :search OR u.email LIKE :search)';
       replacements.search = `%${search}%`;
     }
 
     const manufacturers = await sequelize.query(`
       SELECT 
         m.*,
+        m.company_name as companyName,
+        m.brand_name as brandName,
+        m.approval_status as approvalStatus,
+        m.created_at as createdAt,
         u.email,
         u.mobile as phoneNumber,
         u.is_active as isActive,
@@ -90,22 +94,21 @@ router.get('/:id', authMiddleware, adminOnly, async (req, res) => {
     const result = await sequelize.query(`
       SELECT 
         m.*,
+        m.company_name as companyName,
+        m.brand_name as brandName,
+        m.approval_status as approvalStatus,
         u.email,
         u.mobile as phoneNumber,
         m.contact_person as contactPerson,
-        m.is_active as isActive,
+        u.is_active as isActive,
         m.suspension_reason as suspensionReason,
-        COUNT(DISTINCT p.id) as productCount,
-        COALESCE(SUM(oi.manufacturer_amount), 0) as totalSales,
-        COALESCE(SUM(CASE WHEN s.status = 'pending' THEN s.amount ELSE 0 END), 0) as pendingSettlements,
-        COALESCE(SUM(CASE WHEN s.status = 'paid' THEN s.amount ELSE 0 END), 0) as paidSettlements
+        (SELECT COUNT(*) FROM products p WHERE p.manufacturer_id = m.id AND p.deleted_at IS NULL) as productCount,
+        (SELECT COALESCE(SUM(oi.manufacturer_amount),0) FROM order_items oi WHERE oi.manufacturer_id = m.id) as totalSales,
+        (SELECT COALESCE(SUM(s.amount),0) FROM settlements s WHERE s.manufacturerId = m.id AND s.status = 'pending') as pendingSettlements,
+        (SELECT COALESCE(SUM(s.amount),0) FROM settlements s WHERE s.manufacturerId = m.id AND s.status = 'paid') as paidSettlements
       FROM manufacturers m
       JOIN users u ON m.user_id = u.id
-      LEFT JOIN products p ON m.id = p.manufacturer_id AND p.deleted_at IS NULL
-      LEFT JOIN order_items oi ON p.id = oi.product_id
-      LEFT JOIN settlements s ON m.id = s.manufacturer_id
       WHERE m.id = :id
-      GROUP BY m.id
     `, {
       replacements: { id },
       type: QueryTypes.SELECT
@@ -205,32 +208,37 @@ router.put('/:id/reject', authMiddleware, adminOnly, async (req, res) => {
 // @desc    Suspend a manufacturer
 // @access  Private (Admin)
 router.put('/:id/suspend', authMiddleware, adminOnly, async (req, res) => {
+  if (typeof req.body.reason !== 'string' || !req.body.reason.trim() || req.body.reason.length > 1000)
+    return res.status(400).json({ status: 'error', message: 'Provide a suspension reason up to 1000 characters' });
   try {
     const { id } = req.params;
     const { reason } = req.body;
 
-    // Update manufacturer to suspended status (is_active = 0)
-    await sequelize.query(`
-      UPDATE manufacturers 
-      SET is_active = 0,
-          suspension_reason = :reason,
-          updated_at = NOW()
-      WHERE id = :id
-    `, {
-      replacements: { id, reason },
-      type: QueryTypes.UPDATE
+    const found = await sequelize.transaction(async (transaction) => {
+      const [seller] = await sequelize.query('SELECT id FROM manufacturers WHERE id = :id FOR UPDATE',
+        { replacements: { id }, type: QueryTypes.SELECT, transaction });
+      if (!seller) return false;
+      await sequelize.query(`
+        UPDATE manufacturers
+        SET suspension_reason = :reason,
+            updated_at = NOW()
+        WHERE id = :id
+      `, {
+        replacements: { id, reason },
+        type: QueryTypes.UPDATE, transaction
+      });
+      await sequelize.query(`
+        UPDATE users
+        SET is_active = 0,
+            updated_at = NOW()
+        WHERE id = (SELECT user_id FROM manufacturers WHERE id = :id)
+      `, {
+        replacements: { id },
+        type: QueryTypes.UPDATE, transaction
+      });
+      return true;
     });
-
-    // Also update associated user account
-    await sequelize.query(`
-      UPDATE users
-      SET is_active = 0,
-          updated_at = NOW()
-      WHERE id = (SELECT user_id FROM manufacturers WHERE id = :id)
-    `, {
-      replacements: { id },
-      type: QueryTypes.UPDATE
-    });
+    if (!found) return res.status(404).json({ status: 'error', message: 'Manufacturer not found' });
 
     res.json({
       status: 'success',
@@ -253,28 +261,31 @@ router.put('/:id/activate', authMiddleware, adminOnly, async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Update manufacturer to active status (is_active = 1)
-    await sequelize.query(`
-      UPDATE manufacturers 
-      SET is_active = 1,
-          suspension_reason = NULL,
-          updated_at = NOW()
-      WHERE id = :id
-    `, {
-      replacements: { id },
-      type: QueryTypes.UPDATE
+    const found = await sequelize.transaction(async (transaction) => {
+      const [seller] = await sequelize.query('SELECT id FROM manufacturers WHERE id = :id FOR UPDATE',
+        { replacements: { id }, type: QueryTypes.SELECT, transaction });
+      if (!seller) return false;
+      await sequelize.query(`
+        UPDATE manufacturers
+        SET suspension_reason = NULL,
+            updated_at = NOW()
+        WHERE id = :id
+      `, {
+        replacements: { id },
+        type: QueryTypes.UPDATE, transaction
+      });
+      await sequelize.query(`
+        UPDATE users
+        SET is_active = 1,
+            updated_at = NOW()
+        WHERE id = (SELECT user_id FROM manufacturers WHERE id = :id)
+      `, {
+        replacements: { id },
+        type: QueryTypes.UPDATE, transaction
+      });
+      return true;
     });
-
-    // Also activate associated user account
-    await sequelize.query(`
-      UPDATE users
-      SET is_active = 1,
-          updated_at = NOW()
-      WHERE id = (SELECT user_id FROM manufacturers WHERE id = :id)
-    `, {
-      replacements: { id },
-      type: QueryTypes.UPDATE
-    });
+    if (!found) return res.status(404).json({ status: 'error', message: 'Manufacturer not found' });
 
     res.json({
       status: 'success',

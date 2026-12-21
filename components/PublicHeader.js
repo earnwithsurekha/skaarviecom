@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSelector, useDispatch } from 'react-redux';
+import BrandLogo from '@/components/BrandLogo';
+import StorefrontSearch from '@/components/StorefrontSearch';
 import {
   ShoppingCart,
   User,
@@ -15,14 +17,12 @@ import {
   Store,
   Loader2,
   ChevronDown,
-  Menu,
   X,
   LayoutDashboard,
   Package,
   LogOut,
   Heart,
-  Settings,
-  Search
+  Settings
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { logout } from '@/store/slices/authSlice';
@@ -68,8 +68,8 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
     customer: {
       icon: ShoppingBag,
       label: 'Customer',
-      color: 'text-blue-600 dark:text-blue-400',
-      bgColor: 'bg-blue-50 dark:bg-blue-900/20',
+      color: 'text-[#5422A6] dark:text-purple-300',
+      bgColor: 'bg-purple-50 dark:bg-purple-900/20',
       description: 'Shop products and track orders',
       supportsOtp: true,
       registrationPath: '/register/customer',
@@ -77,8 +77,8 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
     reseller: {
       icon: Store,
       label: 'Reseller',
-      color: 'text-pink-600 dark:text-pink-400',
-      bgColor: 'bg-pink-50 dark:bg-pink-900/20',
+      color: 'text-[#5422A6] dark:text-purple-300',
+      bgColor: 'bg-purple-50 dark:bg-purple-900/20',
       description: 'Sell products and earn commissions',
       supportsOtp: true,
       isResellerFlow: true,
@@ -87,7 +87,7 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
     manufacturer: {
       icon: Building2,
       label: 'Manufacturer',
-      color: 'text-purple-600 dark:text-purple-400',
+      color: 'text-[#5422A6] dark:text-purple-300',
       bgColor: 'bg-purple-50 dark:bg-purple-900/20',
       description: 'Manage products and inventory',
       supportsOtp: true,
@@ -265,7 +265,6 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
   const resetModalState = () => {
     setEmail('');
     setPassword('');
-    setMobile('');
     setOtp('');
     setOtpSent(false);
     setAuthMode('email-password');
@@ -309,55 +308,34 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
 
   return (
     <>
-      <header className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 shadow-lg sticky top-0 z-50 backdrop-blur-sm">
+      <header className="premium-header sticky top-0 z-50 border-b border-[#e7e1ef] bg-white/95 shadow-sm backdrop-blur-xl">
         <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 w-full">
+          <div className="flex w-full flex-wrap items-center justify-between">
             {/* Logo - Left Side */}
-            <Link href="/" className="flex items-center gap-2 sm:gap-3 group flex-shrink-0">
-              <div className="w-10 h-10 sm:w-11 sm:h-11 bg-white/10 backdrop-blur-md rounded-xl flex items-center justify-center transform group-hover:scale-110 group-hover:rotate-6 transition-all duration-300 shadow-lg">
-                <ShoppingCart className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+            <Link href="/" className="group flex h-16 flex-shrink-0 items-center gap-2 sm:gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 transition-all duration-300 group-hover:bg-purple-100 motion-safe:group-hover:rotate-3 motion-safe:group-hover:scale-105 sm:h-11 sm:w-11">
+                <BrandLogo className="h-9 w-9 sm:h-10 sm:w-10" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight whitespace-nowrap">SKAARVI</h1>
-                <p className="hidden sm:block text-xs text-white/90 -mt-1 font-medium truncate">India's Premier B2B Reseller Marketplace</p>
+                <p className="whitespace-nowrap bg-gradient-to-r from-[#341568] to-[#8655bd] bg-clip-text text-lg font-extrabold tracking-tight text-transparent sm:text-2xl">Skaarvi Shop</p>
+                <p className="hidden text-xs font-medium text-[#55505e] sm:block">Shop Smart. Live Better.</p>
               </div>
             </Link>
 
-            {showSearch && (
-              <div className="mx-5 hidden min-w-0 max-w-2xl flex-1 md:block lg:mx-8">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="search"
-                    value={searchValue}
-                    onChange={(event) => onSearchChange?.(event.target.value)}
-                    placeholder="Search products, categories and more"
-                    aria-label="Search products"
-                    autoComplete="off"
-                    enterKeyHint="search"
-                    className="h-11 w-full border border-white/40 bg-white pl-12 pr-11 text-sm text-slate-900 placeholder:text-slate-400 focus:border-white focus:outline-none"
-                  />
-                  {searchValue && (
-                    <button
-                      type="button"
-                      onClick={() => onSearchChange?.('')}
-                      aria-label="Clear product search"
-                      title="Clear search"
-                      className="absolute right-0 top-0 grid h-full w-11 place-items-center border-l border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
+            <div className="order-last w-full pb-3 md:order-none md:mx-5 md:min-w-0 md:max-w-2xl md:flex-1 md:pb-0 lg:mx-8">
+              <StorefrontSearch value={showSearch ? searchValue : undefined} onChange={showSearch ? onSearchChange : undefined} />
+            </div>
 
             {/* Right Actions */}
-            <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+            <div className="flex flex-shrink-0 items-center sm:gap-3">
+              <Link href={isAuthenticated ? '/customer/wishlist' : '/login/customer?redirect=%2Fcustomer%2Fwishlist'} aria-label="Wishlist" className="rounded-xl p-2 text-[#5422A6] transition-all duration-200 hover:bg-purple-50 motion-safe:hover:-translate-y-0.5">
+                <Heart className="h-5 w-5 sm:h-6 sm:w-6" />
+              </Link>
               {/* Cart */}
               <Link
-                href={isAuthenticated ? "/customer/cart" : "/cart"}
-                className="relative p-2 sm:p-2.5 text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-all duration-300 transform hover:scale-110"
+                href={isAuthenticated && user?.role === 'customer' ? "/customer/cart" : "/cart"}
+                aria-label="Shopping cart"
+                className="relative rounded-xl p-2 text-[#5422A6] transition-all duration-300 hover:bg-purple-50 motion-safe:hover:-translate-y-0.5 sm:p-2.5"
               >
                 <ShoppingCart className="h-5 w-5 sm:h-6 sm:w-6" />
                 {totalItems > 0 && (
@@ -374,18 +352,19 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
                   <>
                     <button
                       onClick={() => setShowDropdown(!showDropdown)}
-                      className="flex items-center gap-2 px-3 py-2 text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-all duration-300"
-                      aria-label="User menu"
+                      className="flex items-center gap-2 rounded-xl px-3 py-2 text-[#5422A6] transition-all duration-300 hover:bg-purple-50"
+                      aria-label="My account"
+                      aria-expanded={showDropdown}
                     >
                       <div className="flex items-center gap-2">
-                        <div className="bg-white/20 backdrop-blur-md rounded-full p-2 ring-2 ring-white/30">
-                          <User className="h-5 w-5 text-white" />
+                        <div className="rounded-full bg-purple-50 p-2">
+                          <User className="h-5 w-5 text-[#5422A6]" />
                         </div>
                         <div className="hidden md:flex flex-col items-start">
-                          <span className="text-sm font-semibold text-white">
+                          <span className="max-w-32 truncate text-sm font-semibold text-[#171717] lg:max-w-40">
                             {user.name || user.full_name || user.email}
                           </span>
-                          <span className="text-xs text-white/70 capitalize">
+                          <span className="text-xs text-gray-600 capitalize">
                             {user.role}
                           </span>
                         </div>
@@ -396,7 +375,7 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
                     {/* Authenticated Dropdown */}
                     {showDropdown && (
                       <div 
-                        className="absolute right-0 mt-3 w-64 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700"
+                        className="absolute right-0 mt-3 w-64 rounded-2xl border border-gray-200 bg-white shadow-2xl motion-safe:animate-fade-in dark:border-gray-700 dark:bg-gray-800"
                         style={{ 
                           zIndex: 10000,
                           position: 'absolute',
@@ -405,7 +384,7 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
                         }}
                       >
                         <div className="p-2">
-                          <div className="px-4 py-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-700 dark:to-gray-600 rounded-xl mb-2">
+                          <div className="mb-2 rounded-xl bg-purple-50 px-4 py-4 dark:bg-gray-700">
                             <p className="text-sm font-bold text-gray-900 dark:text-white">
                               {user.name || user.full_name || user.email}
                             </p>
@@ -488,20 +467,18 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
                   <>
                     <button
                       onClick={() => setShowDropdown(!showDropdown)}
-                      className="flex items-center gap-2 px-3 py-2 text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-all duration-300"
-                      aria-label="User menu"
+                      className="flex items-center gap-2 rounded-xl px-3 py-2 text-[#5422A6] transition-all duration-300 hover:bg-purple-50"
+                      aria-label="Login or create account"
+                      aria-expanded={showDropdown}
                     >
-                      {showDropdown ? (
-                        <X className="h-6 w-6" />
-                      ) : (
-                        <Menu className="h-6 w-6" />
-                      )}
+                      <User className="h-6 w-6" />
+                      <span className="hidden text-sm font-semibold sm:inline">Login</span>
                     </button>
 
                     {/* Guest Dropdown Menu */}
                     {showDropdown && (
                   <div 
-                    className="absolute right-0 mt-3 w-72 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700"
+                    className="absolute right-0 mt-3 w-72 rounded-2xl border border-gray-200 bg-white shadow-2xl motion-safe:animate-fade-in dark:border-gray-700 dark:bg-gray-800"
                     style={{ 
                       zIndex: 10000,
                       position: 'absolute',
@@ -510,7 +487,7 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
                     }}
                   >
                     <div className="p-3">
-                      <div className="px-3 py-2 mb-2 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-700 dark:to-gray-600 rounded-xl">
+                      <div className="mb-2 rounded-xl bg-purple-50 px-3 py-2 dark:bg-gray-700">
                         <h3 className="text-sm font-bold text-gray-900 dark:text-white">Login to Continue</h3>
                         <p className="text-xs text-gray-600 dark:text-gray-300">Choose your account type</p>
                       </div>
@@ -523,10 +500,10 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
                           setShowLoginModal(true);
                           setShowDropdown(false);
                         }}
-                        className="w-full flex items-center gap-3 px-3 py-3 text-left hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all duration-200 group"
+                        className="w-full flex items-center gap-3 px-3 py-3 text-left hover:bg-purple-50 dark:hover:bg-purple-900/20 rounded-xl transition-all duration-200 group"
                       >
-                        <div className="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg group-hover:scale-110 transition-transform">
-                          <ShoppingBag className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                        <div className="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg group-hover:scale-110 transition-transform">
+                          <ShoppingBag className="h-5 w-5 text-[#5422A6] dark:text-purple-300" />
                         </div>
                         <div className="flex-1">
                           <div className="font-semibold text-gray-900 dark:text-white">Customer</div>
@@ -541,10 +518,10 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
                           setShowLoginModal(true);
                           setShowDropdown(false);
                         }}
-                        className="w-full flex items-center gap-3 px-3 py-3 text-left hover:bg-pink-50 dark:hover:bg-pink-900/20 rounded-xl transition-all duration-200 group"
+                        className="w-full flex items-center gap-3 px-3 py-3 text-left hover:bg-purple-50 dark:hover:bg-purple-900/20 rounded-xl transition-all duration-200 group"
                       >
-                        <div className="p-2.5 bg-pink-100 dark:bg-pink-900/30 rounded-lg group-hover:scale-110 transition-transform">
-                          <Store className="h-5 w-5 text-pink-600 dark:text-pink-400" />
+                        <div className="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg group-hover:scale-110 transition-transform">
+                          <Store className="h-5 w-5 text-[#5422A6] dark:text-purple-300" />
                         </div>
                         <div className="flex-1">
                           <div className="font-semibold text-gray-900 dark:text-white">Reseller</div>
@@ -577,34 +554,12 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
               </div>
             </div>
           </div>
-          {showSearch && (
-            <div className="pb-3 md:hidden">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="search"
-                  value={searchValue}
-                  onChange={(event) => onSearchChange?.(event.target.value)}
-                  placeholder="Search products"
-                  aria-label="Search products"
-                  autoComplete="off"
-                  enterKeyHint="search"
-                  className="h-11 w-full border border-white/40 bg-white pl-12 pr-11 text-sm text-slate-900 placeholder:text-slate-400 focus:border-white focus:outline-none"
-                />
-                {searchValue && (
-                  <button
-                    type="button"
-                    onClick={() => onSearchChange?.('')}
-                    aria-label="Clear product search"
-                    title="Clear search"
-                    className="absolute right-0 top-0 grid h-full w-11 place-items-center border-l border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+          <nav aria-label="Shopping links" className="flex items-center gap-5 overflow-x-auto border-t border-gray-100 py-2 text-sm font-medium text-[#171717]">
+            <Link href={isAuthenticated ? '/customer/orders' : '/login/customer?redirect=%2Fcustomer%2Forders'} className="storefront-nav-link">Track Order</Link>
+            <Link href="/manufacturer/register" className="storefront-nav-link">Become a Seller</Link>
+            <Link href="/register/reseller" className="storefront-nav-link">Become a Reseller</Link>
+            <Link href="/information/help-centre" className="storefront-nav-link">Help Centre</Link>
+          </nav>
         </div>
       </header>
 
@@ -616,7 +571,7 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
             <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 p-3 sm:p-6 flex items-center justify-between z-10">
               <div className="pr-8">
                 <h2 className="text-lg sm:text-2xl font-bold text-gray-900 dark:text-white">
-                  Sign in to Skaarvi
+                  Sign in to Skaarvi Shop
                 </h2>
                 <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1">
                   Choose your account type to continue
@@ -736,7 +691,7 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white py-2 sm:py-3 text-sm sm:text-base rounded-lg font-semibold transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    className="w-full bg-[#5422A6] hover:bg-[#431a86] text-white py-2 sm:py-3 text-sm sm:text-base rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     {loading ? (
                       <>
@@ -789,7 +744,7 @@ export default function PublicHeader({ showSearch = false, searchValue = '', onS
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full bg-gradient-to-r from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800 text-white py-2 sm:py-3 text-sm sm:text-base rounded-lg font-semibold transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    className="w-full bg-[#5422A6] hover:bg-[#431a86] text-white py-2 sm:py-3 text-sm sm:text-base rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
                     {loading ? (
                       <>

@@ -15,6 +15,9 @@ const CUSTOMER_EVENTS = {
   return_requested: ['Return Request Received', 'Your return request is under review.', 'normal'],
   return_approved: ['Return Approved', 'Your return request was approved.', 'normal'],
   return_rejected: ['Return Request Rejected', 'Your return request was not approved.', 'high'],
+  pickup_requested: ['Shipment Pickup Requested', 'Carrier pickup has been requested for your order.', 'normal'],
+  return_pickup: ['Return Pickup Requested', 'Carrier pickup has been requested for your approved return.', 'normal'],
+  rto_update: ['Return-to-Origin Update', 'A shipment is returning to its origin. Contact support for resolution.', 'high'],
 };
 
 const MANUFACTURER_EVENTS = {
@@ -101,6 +104,7 @@ const sendOrderLifecycleNotifications = async ({ sequelize, orderId, event, deta
     sendOrderLifecycleEmail({ sequelize, orderId, event, details }),
     createCustomerNotification({ sequelize, orderId, event, details }),
     createManufacturerNotifications({ sequelize, orderId, event, details }),
+    require('./marketing').sendOrderWhatsApp({ orderId, event }),
   ];
   if (event === 'placed') {
     tasks.push(sendManufacturerNewOrderEmails({ sequelize, orderId }));

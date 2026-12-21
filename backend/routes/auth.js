@@ -10,6 +10,29 @@ const { User, Manufacturer, OTP } = require('../models/user');
 const { generateToken, generateRefreshToken } = require('../utils/jwt');
 const { sendOTPEmail, sendWelcomeEmail } = require('../utils/email');
 const { validateRegistration, validateLoginIdentifier } = require('../utils/registrationValidation');
+const adminMfa = require('../services/adminMfa');
+const { generateOtp, hashOtp, matchesOtp } = require('../utils/otp');
+const authLimit = require('express-rate-limit')({
+  windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false,
+  message: { status: 'error', message: 'Too many sign-in attempts. Try again later.' },
+});
+router.use(['/login', '/send-otp', '/verify-otp', '/admin/verify-otp', '/refresh'], authLimit);
+router.use('/register', require('express-rate-limit')({
+  windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+  message: { status: 'error', message: 'Too many registration attempts. Try again later.' },
+}));
+router.use('/login-bypass', (req, res) => res.status(410).json({
+  status: 'error', message: 'Email-only login has been removed. Use a password or verified email code.',
+}));
+router.post('/admin/verify-otp', async (req, res) => {
+  try {
+    const data = await adminMfa.complete(req.body.challengeToken, req.body.otp);
+    res.json({ status: 'success', data });
+  } catch (error) {
+    console.error('[Admin MFA] Verification failed:', error.statusCode || error.name);
+    res.status(error.statusCode || 503).json({ status: 'error', message: error.statusCode ? error.message : 'Verification is unavailable. Try again later.' });
+  }
+});
 
 const validateRegistrationRequest = (role) => (req, res, next) => {
   for (const [key, value] of Object.entries(req.body)) {
@@ -72,6 +95,8 @@ router.post('/login-bypass', [
       }],
     });
 
+    // Staff sessions must prove possession of their password, not just an email address.
+    if (user?.role === 'staff') return res.status(403).json({ status: 'error', message: 'Staff must use password login' });
     if (!user) {
       return res.status(404).json({
         status: 'error',
@@ -245,8 +270,6 @@ router.post('/register',
         upiId,
       } = req.body;
 
-      console.log('Email:', email);
-      console.log('Company Name:', companyName);
 
       // Validate required fields
       if (!email || !companyName || !contactPersonName || !password) {
@@ -262,6 +285,9 @@ router.post('/register',
       const existingUserByEmail = await User.findOne({
         where: { email: normalizedEmail }
       });
+      if (existingUserByEmail) {
+        return res.status(409).json({ status: 'error', message: 'This email is already registered. Sign in to manage your seller profile.' });
+      }
       const existingUserByMobile = normalizedMobile
         ? await User.findOne({ where: { mobile: normalizedMobile } })
         : null;
@@ -281,7 +307,6 @@ router.post('/register',
       let user = existingUserByEmail;
       
       if (!user) {
-        console.log('Creating new user for email:', normalizedEmail);
         // Create new user without OTP verification (bypassed)
         user = await User.create({
           email: normalizedEmail,
@@ -390,8 +415,7 @@ router.post('/register',
     } catch (error) {
       console.error('=== Registration Error ===');
       console.error('Error type:', error.name);
-      console.error('Error message:', error.message);
-      console.error('Error stack:', error.stack);
+      console.error('Error code:', error.code || error.name);
 
       if (error.name === 'SequelizeUniqueConstraintError') {
         const duplicateFields = new Set([
@@ -450,7 +474,7 @@ router.get('/me', authMiddleware, async (req, res) => {
       data: { user },
     });
   } catch (error) {
-    console.error('Get profile error:', error);
+    console.error('Get profile error:', error.code || error.name);
     res.status(500).json({
       status: 'error',
       message: 'Failed to fetch profile',
@@ -475,9 +499,10 @@ router.post('/refresh', [
     }
 
     const { refreshToken } = req.body;
-    const { verifyToken } = require('../utils/jwt');
+    const { verifyRefreshToken } = require('../utils/jwt');
     
-    const decoded = verifyToken(refreshToken);
+    const decoded = verifyRefreshToken(refreshToken);
+    await adminMfa.verifySession(decoded);
     
     // Generate new tokens
     const tokenPayload = {
@@ -485,6 +510,10 @@ router.post('/refresh', [
       email: decoded.email,
       role: decoded.role,
       manufacturerId: decoded.manufacturerId,
+      customerId: decoded.customerId,
+      resellerId: decoded.resellerId,
+      mfa_verified: decoded.mfa_verified,
+      session_id: decoded.session_id,
     };
 
     const newToken = generateToken(tokenPayload);
@@ -498,9 +527,10 @@ router.post('/refresh', [
       },
     });
   } catch (error) {
-    res.status(401).json({
+    console.error('[Auth] Refresh failed:', error.code || error.name);
+    res.status(error.statusCode || 503).json({
       status: 'error',
-      message: 'Invalid refresh token',
+      message: error.statusCode ? error.message : 'Unable to refresh your session. Try again later.',
     });
   }
 });
@@ -508,17 +538,24 @@ router.post('/refresh', [
 // @route   POST /api/auth/logout
 // @desc    Logout user
 // @access  Private
-router.post('/logout', authMiddleware, async (req, res) => {
+router.post('/logout', async (req, res) => {
   try {
+    const { verifyToken, verifyRefreshToken } = require('../utils/jwt');
+    let claims;
+    try { claims = verifyToken(req.headers.authorization?.split(' ')[1]); }
+    catch { claims = verifyRefreshToken(req.body.refreshToken); }
+    await adminMfa.verifySession(claims);
+    await adminMfa.revoke(claims);
     // In a production app, you'd add the token to a blacklist
     res.status(200).json({
       status: 'success',
       message: 'Logged out successfully',
     });
   } catch (error) {
-    res.status(500).json({
+    console.error('[Auth logout] Session could not be revoked:', error.name);
+    res.status(401).json({
       status: 'error',
-      message: 'Logout failed',
+      message: 'Unable to revoke session. Sign-in may already have expired.',
     });
   }
 });
@@ -565,8 +602,6 @@ router.post('/register/reseller',
         sponsor_code
       } = req.body;
 
-      console.log('Email:', email);
-      console.log('Name:', name);
 
       // Validate required fields
       if (!name || !email || !phone || !password || !city || !state || !bank_name || !account_number || !ifsc_code || !account_holder_name) {
@@ -757,7 +792,7 @@ router.post('/register/reseller',
 
     } catch (error) {
       await transaction.rollback();
-      console.error('Reseller registration error:', error);
+      console.error('Reseller registration error:', error.code || error.name);
       res.status(500).json({
         status: 'error',
         message: 'Registration failed',
@@ -797,9 +832,6 @@ router.post('/register/customer', validateRegistrationRequest('customer'), async
       referral_code // Optional: reseller referral code
     } = req.body;
 
-    console.log('Email:', email);
-    console.log('Name:', name);
-    console.log('Referral code:', referral_code);
 
     // Validate required fields
     if (!name || !email || !phone || !password) {
@@ -962,7 +994,7 @@ router.post('/register/customer', validateRegistrationRequest('customer'), async
 
   } catch (error) {
     await transaction.rollback();
-    console.error('Customer registration error:', error);
+    console.error('Customer registration error:', error.code || error.name);
     res.status(500).json({
       status: 'error',
       message: 'Registration failed',
@@ -986,6 +1018,8 @@ router.post('/send-otp', async (req, res) => {
 
   try {
     const { email, mobile, userType, purpose = 'login' } = req.body;
+    if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
+      return res.status(400).json({ status: 'error', message: 'Enter a valid email address.' });
 
     if (mobile) {
       return res.status(400).json({
@@ -1003,13 +1037,12 @@ router.post('/send-otp', async (req, res) => {
     }
 
     const identifier = email;
-    console.log('Identifier:', identifier);
     console.log('User Type:', userType);
     console.log('Purpose:', purpose);
 
     // Find user by email
     const [user] = await sequelize.query(
-      'SELECT id, email, mobile, role, status FROM users WHERE email = ?',
+      'SELECT id, email, mobile, role, status, is_active FROM users WHERE email = ?',
       {
         replacements: [identifier],
         type: QueryTypes.SELECT
@@ -1052,21 +1085,33 @@ router.post('/send-otp', async (req, res) => {
       }
     }
 
+    if (adminMfa.privileged(user.role)) return res.status(403).json({
+      status: 'error', message: 'Administrators and staff must sign in with their password first.',
+    });
+    if (!['login', 'registration'].includes(purpose)) return res.status(400).json({
+      status: 'error', message: 'Invalid verification purpose.',
+    });
     // Generate 6-digit OTP
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    if (!user.is_active) return res.status(403).json({ status: 'error', message: 'Your account has been deactivated.' });
+    const otpCode = generateOtp();
+    const otpId = uuidv4();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes from now
 
     // Save OTP to database
+    await sequelize.transaction(async (transaction) => {
+    await sequelize.query('SELECT id FROM users WHERE id=? FOR UPDATE', { replacements: [user.id], type: QueryTypes.SELECT, transaction });
+    await OTP.update({ isVerified: true, verifiedAt: new Date() }, { where: { identifier, purpose, isVerified: false }, transaction });
     await OTP.create({
+      id: otpId,
       identifier, // Store identifier (email or mobile)
-      otpCode,
+      otpCode: hashOtp(otpId, otpCode),
       purpose,
       expiresAt,
       attempts: 0,
+    }, { transaction });
     });
 
     await sendOTPEmail(email, otpCode);
-    console.log('✅ OTP sent to email:', email);
 
     res.status(200).json({
       status: 'success',
@@ -1074,7 +1119,7 @@ router.post('/send-otp', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Send OTP error:', error);
+    console.error('Send OTP error:', error.code || error.name);
     res.status(500).json({
       status: 'error',
       message: 'Failed to send OTP',
@@ -1119,14 +1164,12 @@ router.post('/verify-otp', async (req, res) => {
     }
 
     const identifier = email;
-    console.log('Identifier:', identifier);
-    console.log('OTP:', otp);
 
     // Find the most recent OTP for this identifier
     const otpRecord = await OTP.findOne({
       where: {
         identifier,
-        otpCode: otp,
+        purpose: 'login',
         isVerified: false,
       },
       order: [['createdAt', 'DESC']],
@@ -1157,10 +1200,16 @@ router.post('/verify-otp', async (req, res) => {
         code: 'MAX_ATTEMPTS_EXCEEDED',
       });
     }
+    const [claimed] = await OTP.update({
+      attempts: otpRecord.attempts + 1,
+    }, { where: { id: otpRecord.id, attempts: otpRecord.attempts, isVerified: false } });
+    if (!claimed || !matchesOtp(otpRecord.otpCode, otpRecord.id, otp)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid OTP. Request a new code after three attempts.', code: 'INVALID_OTP' });
+    }
 
     // Find user
     const [user] = await sequelize.query(
-      'SELECT id, email, mobile, full_name, role, status FROM users WHERE email = ?',
+      'SELECT id, email, mobile, full_name, role, status, is_active FROM users WHERE email = ?',
       {
         replacements: [identifier],
         type: QueryTypes.SELECT
@@ -1175,8 +1224,12 @@ router.post('/verify-otp', async (req, res) => {
       });
     }
 
+    if (!user.is_active) return res.status(403).json({ status: 'error', message: 'Your account has been deactivated.' });
     // Validate role if userType is specified
     let effectiveRole = user.role; // Default to actual role
+    if (adminMfa.privileged(user.role)) return res.status(403).json({
+      status: 'error', message: 'Administrators and staff must use password and email verification.',
+    });
     
     if (userType && user.role !== userType) {
       // Special case: Allow resellers to log in as customers if they have a customer record
@@ -1209,19 +1262,21 @@ router.post('/verify-otp', async (req, res) => {
     }
 
     // Mark OTP as verified
-    await otpRecord.update({
+    const [consumed] = await OTP.update({
       isVerified: true,
       verifiedAt: new Date(),
-    });
+    }, { where: { id: otpRecord.id, isVerified: false, attempts: otpRecord.attempts + 1 } });
+    if (!consumed) return res.status(400).json({ status: 'error', message: 'This verification code has already been used.' });
 
     // Update last login
-    await sequelize.query(
-      'UPDATE users SET updated_at = NOW() WHERE id = ?',
+    const [, verified] = await sequelize.query(
+      'UPDATE users SET is_verified=1,email_verified_hash=SHA2(LOWER(TRIM(?)),256), updated_at = NOW() WHERE id = ? AND email = ? AND is_active=1',
       {
-        replacements: [user.id],
+        replacements: [identifier, user.id, identifier],
         type: QueryTypes.UPDATE
       }
     );
+    if (verified !== 1) return res.status(409).json({ status: 'error', message: 'Account access changed during verification. Request a new code.' });
 
     // Fetch role-specific data based on effective role
     let roleData = null;
@@ -1315,7 +1370,7 @@ router.post('/verify-otp', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Verify OTP error:', error);
+    console.error('Verify OTP error:', error.code || error.name);
     res.status(500).json({
       status: 'error',
       message: 'OTP verification failed',
@@ -1338,7 +1393,6 @@ router.post('/login/password', async (req, res) => {
     const { password, userType } = req.body;
     const identifier = typeof req.body.identifier === 'string' ? req.body.identifier.trim() : '';
 
-    console.log('Identifier:', identifier);
     console.log('User Type:', userType);
 
     // Validate required fields
@@ -1407,6 +1461,8 @@ router.post('/login/password', async (req, res) => {
     }
 
     // Verify password
+    if (typeof user.password !== 'string' || !user.password)
+      return res.status(403).json({ status: 'error', message: 'This account needs an operator-set password. Contact support.' });
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -1415,6 +1471,12 @@ router.post('/login/password', async (req, res) => {
         code: 'INVALID_PASSWORD',
       });
     }
+
+    if (adminMfa.privileged(user.role)) {
+      if (!user.is_active) return res.status(403).json({ status: 'error', message: 'Your account has been deactivated.' });
+      return res.status(202).json({ status: 'success', data: await adminMfa.start(user) });
+    }
+    if (!user.is_active) return res.status(403).json({ status: 'error', message: 'Your account has been deactivated.' });
 
     // Check if account is active (for resellers logging in as resellers)
     if (effectiveRole === 'reseller' && user.status === 'pending') {
@@ -1433,7 +1495,7 @@ router.post('/login/password', async (req, res) => {
       });
     }
 
-    if (effectiveRole === 'customer_support' && !user.is_active) {
+    if (['customer_support', 'staff'].includes(effectiveRole) && !user.is_active) {
       return res.status(403).json({
         status: 'error',
         message: 'Your customer support account has been deactivated',
@@ -1466,7 +1528,6 @@ router.post('/login/password', async (req, res) => {
       );
 
       if (customer) {
-        console.log('[Password Login] Customer data found:', customer);
         roleData = {
           customerId: customer.id,
           fullName: customer.full_name,
@@ -1488,7 +1549,6 @@ router.post('/login/password', async (req, res) => {
         );
 
         if (reseller) {
-          console.log('[Password Login] Reseller data found (for customer login):', reseller);
           additionalData.resellerId = reseller.id;
           additionalData.resellerCode = reseller.reseller_code;
           additionalData.actualRole = 'reseller'; // Store actual role
@@ -1505,7 +1565,6 @@ router.post('/login/password', async (req, res) => {
       );
 
       if (reseller) {
-        console.log('[Password Login] Reseller data found:', reseller);
         roleData = {
           resellerId: reseller.id,
           resellerCode: reseller.reseller_code,
@@ -1569,11 +1628,10 @@ router.post('/login/password', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Password login error:', error);
-    res.status(500).json({
+    console.error('Password login error:', error.code || error.name);
+    res.status(error.statusCode || 500).json({
       status: 'error',
-      message: 'Login failed',
-      error: error.message
+      message: error.statusCode ? error.message : 'Login failed',
     });
   }
 });

@@ -1,6 +1,26 @@
 const express = require('express');
 const router = express.Router();
 const { sequelize } = require('../models');
+const { getSections, getSectionProducts } = require('../services/homepageSections');
+const { availableStockSql, ratingSql, brandSql, visibleProductsSql, listingJoinsSql, buildProductFilters } = require('../services/productListing');
+
+router.get('/homepage-sections', async (req, res) => {
+  try {
+    const sections = (await getSections(sequelize)).filter((section) => section.visible);
+    const result = await Promise.all(sections.map(async (section) => ({
+      key: section.key,
+      title: section.title,
+      type: section.type,
+      ...(section.type === 'products' ? { selectionMode: section.productIds.length ? 'assigned' : 'automatic' } : {}),
+      ...(section.categorySlug ? { categorySlug: section.categorySlug } : {}),
+      products: section.type === 'products' ? await getSectionProducts(sequelize, section) : [],
+    })));
+    res.json({ status: 'success', data: { sections: result } });
+  } catch (error) {
+    console.error('Public homepage sections error:', error);
+    res.status(500).json({ status: 'error', message: 'Failed to load homepage sections' });
+  }
+});
 
 // @route   GET /api/public/banners
 // @desc    Get active, scheduled homepage banners for the marketplace
@@ -13,20 +33,23 @@ router.get('/banners', async (req, res) => {
         title,
         description,
         image_url,
+        mobile_image_url,
+        cta_text,
+        display_layout,
         link_url,
         link_type,
         link_id,
         target,
         display_order
       FROM banners
-      WHERE banner_type = :bannerType
+      WHERE banner_type IN (:bannerTypes)
         AND is_active = 1
         AND deleted_at IS NULL
         AND (start_date IS NULL OR start_date <= NOW())
         AND (end_date IS NULL OR end_date >= NOW())
       ORDER BY display_order ASC, created_at DESC
     `, {
-      replacements: { bannerType: 'homepage' },
+      replacements: { bannerTypes: ['homepage', 'promotional'] },
       type: sequelize.QueryTypes.SELECT
     });
 
@@ -93,13 +116,18 @@ router.get('/products/:slug', async (req, res) => {
       SELECT 
         p.id,
         p.name,
+        p.description,
         p.slug,
         p.description,
         p.selling_price,
+        p.mrp,
+        p.brand_name,
         p.stock_quantity,
         p.specifications,
         p.delivery_days,
         p.shipping_info,
+        p.shipping_charges,
+        p.catalog_url,
         p.category_id,
         c.name as category_name,
         m.company_name as manufacturer_name,
@@ -125,6 +153,9 @@ router.get('/products/:slug', async (req, res) => {
         status: 'error',
         message: 'Product not found'
       });
+    }
+    if (typeof product.specifications === 'string') {
+      product.specifications = JSON.parse(product.specifications);
     }
 
     // Get product images
@@ -178,12 +209,21 @@ router.get('/products/:slug', async (req, res) => {
         p.name,
         p.slug,
         p.selling_price,
+        p.mrp,
+        p.brand_name,
+        m.brand_name AS manufacturer_brand_name,
+        ${availableStockSql} AS stock_quantity,
+        ${ratingSql} AS rating,
         (SELECT image_url FROM product_images WHERE product_id = p.id ORDER BY sort_order LIMIT 1) as primary_image
       FROM products p
+      LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
+      LEFT JOIN categories c ON c.id = p.category_id
+      LEFT JOIN categories category_parent ON category_parent.id = c.parent_id
       WHERE p.category_id = :categoryId
       AND p.id != :productId
       AND p.deleted_at IS NULL
       AND p.status = 'approved'
+      AND c.is_active = 1 AND (c.parent_id IS NULL OR category_parent.is_active = 1)
       ORDER BY RAND()
       LIMIT 4
     `, {
@@ -225,67 +265,51 @@ router.get('/products/:slug', async (req, res) => {
 // @desc    Get products for public browsing (optional, for homepage)
 // @access  Public
 router.get('/products', async (req, res) => {
+  let filter;
   try {
-    const {
-      page = 1,
-      limit = 12,
-      category = '',
-      search = ''
-    } = req.query;
-
-    const offset = (parseInt(page) - 1) * parseInt(limit);
-
-    let whereConditions = "p.deleted_at IS NULL AND p.status = 'approved'";
-    const replacements = { limit: parseInt(limit), offset };
-
-    if (search) {
-      whereConditions += ' AND (p.name LIKE :search OR p.description LIKE :search)';
-      replacements.search = `%${search}%`;
-    }
-
-    if (category) {
-      console.log('[Public Products] Filtering by category:', category);
-      whereConditions += ' AND p.category_id = :categoryId';
-      replacements.categoryId = category;
-    }
+    filter = buildProductFilters(req.query);
+  } catch (error) {
+    return res.status(400).json({ status: 'error', message: error.message });
+  }
+  try {
+    const { where, replacements, page, limit, order } = filter;
 
     const products = await sequelize.query(`
       SELECT 
         p.id,
         p.name,
+        p.sku,
         p.slug,
         p.selling_price,
-        p.stock_quantity,
+        p.mrp,
+        ${availableStockSql} AS stock_quantity,
+        ${ratingSql} AS rating,
         p.category_id,
         p.created_at,
         p.sales_count,
         p.views_count,
+        p.brand_name,
+        m.brand_name as manufacturer_brand_name,
         c.name as category_name,
         (SELECT image_url FROM product_images WHERE product_id = p.id ORDER BY sort_order LIMIT 1) as primary_image,
         CASE 
-          WHEN p.stock_quantity > 10 THEN 'in_stock'
-          WHEN p.stock_quantity > 0 THEN 'low_stock'
+          WHEN ${availableStockSql} > 10 THEN 'in_stock'
+          WHEN ${availableStockSql} > 0 THEN 'low_stock'
           ELSE 'out_of_stock'
         END as stock_status
-      FROM products p
-      LEFT JOIN categories c ON p.category_id = c.id
-      WHERE ${whereConditions}
-      ORDER BY p.created_at DESC
+      ${listingJoinsSql}
+      WHERE ${where}
+      ORDER BY ${order}
       LIMIT :limit OFFSET :offset
     `, {
       replacements,
       type: sequelize.QueryTypes.SELECT
     });
 
-    console.log('[Public Products] Query returned', products.length, 'products');
-    if (category && products.length > 0) {
-      console.log('[Public Products] Sample product category:', products[0].category_id, products[0].category_name);
-    }
-
     const [countResult] = await sequelize.query(`
       SELECT COUNT(*) as total
-      FROM products p
-      WHERE ${whereConditions}
+      ${listingJoinsSql}
+      WHERE ${where}
     `, {
       replacements,
       type: sequelize.QueryTypes.SELECT
@@ -296,10 +320,10 @@ router.get('/products', async (req, res) => {
       data: {
         products,
         pagination: {
-          currentPage: parseInt(page),
-          totalPages: Math.ceil(countResult.total / parseInt(limit)),
-          totalProducts: countResult.total,
-          limit: parseInt(limit)
+          currentPage: page,
+          totalPages: Math.ceil(Number(countResult.total) / limit),
+          totalProducts: Number(countResult.total),
+          limit
         }
       }
     });
@@ -314,6 +338,30 @@ router.get('/products', async (req, res) => {
   }
 });
 
+router.get('/product-filters', async (req, res) => {
+  try {
+    const options = await sequelize.query(`
+      SELECT 'brand' AS kind, ${brandSql} AS value ${listingJoinsSql}
+      WHERE ${visibleProductsSql} AND ${brandSql} IS NOT NULL
+      UNION
+      SELECT 'size' AS kind, TRIM(pv.size_label) AS value ${listingJoinsSql}
+      JOIN product_variants pv ON pv.product_id = p.id
+      WHERE ${visibleProductsSql} AND pv.size_label IS NOT NULL AND TRIM(pv.size_label) <> ''
+      UNION
+      SELECT 'color' AS kind, TRIM(pv.color_name) AS value ${listingJoinsSql}
+      JOIN product_variants pv ON pv.product_id = p.id
+      WHERE ${visibleProductsSql} AND pv.color_name IS NOT NULL AND TRIM(pv.color_name) <> ''
+      ORDER BY kind, value`, { type: sequelize.QueryTypes.SELECT });
+    const result = { brands: [], sizes: [], colors: [] };
+    const keys = { brand: 'brands', size: 'sizes', color: 'colors' };
+    for (const option of options) result[keys[option.kind]].push(option.value);
+    return res.json({ status: 'success', data: result });
+  } catch (error) {
+    console.error('Public product filters error:', error);
+    return res.status(500).json({ status: 'error', message: 'Failed to load product filter options' });
+  }
+});
+
 // @route   GET /api/public/categories
 // @desc    Get all active categories for public viewing
 // @access  Public
@@ -321,16 +369,17 @@ router.get('/categories', async (req, res) => {
   try {
     const categories = await sequelize.query(`
       SELECT 
-        id,
-        name,
-        slug,
-        description,
-        parent_id as parentId,
-        image_url as imageUrl,
-        sort_order as sortOrder
-      FROM categories
-      WHERE is_active = 1
-      ORDER BY sort_order ASC, name ASC
+        c.id,
+        c.name,
+        c.slug,
+        c.description,
+        c.parent_id as parentId,
+        c.image_url as imageUrl,
+        c.sort_order as sortOrder
+      FROM categories c
+      LEFT JOIN categories parent ON c.parent_id = parent.id
+      WHERE c.is_active = 1 AND (c.parent_id IS NULL OR parent.is_active = 1)
+      ORDER BY c.sort_order ASC, c.name ASC
     `, {
       type: sequelize.QueryTypes.SELECT
     });

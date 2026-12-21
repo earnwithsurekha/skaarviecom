@@ -1,23 +1,51 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useSelector } from 'react-redux';
-import { Package } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { Loader2, Package, Star } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 import ProductSaveButton from './ProductSaveButton';
 import ProductShareButton from './ProductShareButton';
 import { trackProductClick } from '@/lib/productTracking';
+import { getReferralCodeFromStorage } from '@/lib/cartUtils';
+import { checkProductForCart } from '@/lib/productCardCart.mjs';
+import { addToCart } from '@/store/slices/cartSlice';
 
 export default function ProductCard({
   product,
   source = 'product_listing',
   detailsBasePath,
   onSaveChange,
+  storefront = false,
 }) {
   const router = useRouter();
+  const dispatch = useDispatch();
   const { isAuthenticated, user } = useSelector((state) => state.auth);
+  const cartItems = useSelector((state) => state.cart.items);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [stock, setStock] = useState(product.stock);
+
+  useEffect(() => {
+    setImageLoaded(false);
+    setImageError(false);
+  }, [product.imageUrl]);
+
+  useEffect(() => {
+    setStock(product.stock);
+  }, [product.stock]);
+
+  const stockCount = stock === null || stock === undefined ? null : Number(stock);
+  const stockKnown = Number.isInteger(stockCount) && stockCount >= 0;
+  const sellingPrice = Number(product.sellingPrice ?? product.price);
+  const mrp = product.mrp == null ? null : Number(product.mrp);
+  const rating = product.rating == null ? null : Number(product.rating);
+  const brand = product.brandName || product.brand_name || product.manufacturer_brand_name || product.manufacturer?.brandName;
+  const discount = mrp > 0 && sellingPrice > 0 && mrp > sellingPrice
+    ? Math.round(((mrp - sellingPrice) / mrp) * 100)
+    : null;
 
   // Use relative URL for SSR compatibility
   const productUrl = `/products/${product.id}`;
@@ -49,22 +77,65 @@ export default function ProductCard({
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
-      maximumFractionDigits: 0,
+      maximumFractionDigits: 2,
     }).format(price);
   };
 
+  const handleAddToCart = async () => {
+    setAdding(true);
+    try {
+      const response = await fetch(`/api/public/products/${encodeURIComponent(product.id)}`, { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok || result.status !== 'success' || !result.data?.product) {
+        throw new Error(result.message || 'Unable to check product availability');
+      }
+
+      const current = result.data.product;
+      const check = checkProductForCart(current, product.id, cartItems);
+      setStock(check.stock);
+      if (check.status === 'select_variant') {
+        toast('Please select a size or color before adding to cart');
+        handleProductClick();
+        return;
+      }
+      if (check.status === 'out_of_stock') {
+        toast.error('This product is out of stock');
+        return;
+      }
+      if (check.status === 'limit') {
+        toast.error(`Only ${check.stock} available; your cart already has the maximum`);
+        return;
+      }
+      dispatch(addToCart({
+        productId: product.id,
+        name: current.name,
+        price: check.price,
+        image: product.imageUrl,
+        stock: check.stock,
+        quantity: 1,
+        referralCode: getReferralCodeFromStorage(),
+      }));
+      toast.success(`${current.name} added to cart`);
+    } catch (error) {
+      console.error('Add to cart error:', error);
+      toast.error(error.message || 'Unable to add product to cart');
+    } finally {
+      setAdding(false);
+    }
+  };
+
   return (
-    <article className="relative w-full overflow-hidden rounded-lg border border-gray-200 bg-white transition-colors dark:border-gray-700 dark:bg-gray-800">
+    <article className="group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-purple-100 bg-white shadow-card transition-[box-shadow,transform,border-color] duration-300 hover:border-purple-300 hover:shadow-card-hover motion-safe:hover:-translate-y-1 dark:border-gray-700 dark:bg-gray-800">
       {/* Product Image */}
       <div 
-        className="group relative aspect-square overflow-hidden bg-gray-100 sm:aspect-[4/3] dark:bg-gray-700"
+        className="group relative aspect-square overflow-hidden bg-gradient-to-br from-purple-50 via-gray-50 to-orange-50 dark:from-gray-700 dark:via-gray-700 dark:to-gray-800"
       >
         {product.imageUrl && !imageError ? (
           <>
             <img
               src={product.imageUrl}
               alt={product.name}
-              className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+              className={`h-full w-full object-contain transition-transform duration-300 group-hover:scale-105 ${
                 imageLoaded ? 'opacity-100' : 'opacity-0'
               }`}
               onLoad={() => setImageLoaded(true)}
@@ -94,13 +165,13 @@ export default function ProductCard({
         />
 
         {/* Stock Badge */}
-        {product.stock <= 10 && product.stock > 0 && (
-          <div className="pointer-events-none absolute left-2 top-2 z-[2] rounded bg-yellow-500 px-2 py-1 text-xs font-bold text-white shadow-md">
-            Only {product.stock} left
+        {stockKnown && stockCount <= 10 && stockCount > 0 && (
+          <div className={`pointer-events-none absolute left-2 top-2 z-[2] rounded px-2 py-1 text-xs font-bold ${storefront ? 'bg-[#FF9100] text-[#171717]' : 'bg-yellow-500 text-white shadow-md'}`}>
+            Only {stockCount} left
           </div>
         )}
         
-        {product.stock === 0 && (
+        {stockKnown && stockCount === 0 && (
           <div className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-black bg-opacity-50">
             <span className="bg-red-600 text-white px-3 py-1.5 rounded-lg font-bold text-sm shadow-lg">
               Out of Stock
@@ -127,44 +198,62 @@ export default function ProductCard({
       </div>
 
       {/* Product Info */}
-      <div className="flex min-h-[9.25rem] flex-col p-3 sm:min-h-[9.5rem] sm:p-4">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
         <button
           type="button"
-          className="mb-2 line-clamp-2 min-h-[2.5rem] cursor-pointer text-left text-sm font-semibold leading-5 text-gray-900 transition-colors hover:text-blue-600 sm:text-base dark:text-white dark:hover:text-blue-400"
+          className={`mb-2 line-clamp-2 min-h-[2.5rem] cursor-pointer text-left text-sm font-semibold leading-5 text-gray-900 transition-colors sm:text-base dark:text-white ${storefront ? 'hover:text-[#5422A6] dark:hover:text-purple-300' : 'hover:text-blue-600 dark:hover:text-blue-400'}`}
           onClick={handleProductClick}
           title={product.name}
         >
           {product.name}
         </button>
 
+        <p className="mb-1 h-5 truncate text-xs text-gray-600 dark:text-gray-300" title={brand || undefined}>
+          {brand || '\u00a0'}
+        </p>
+
         {/* Pricing */}
-        <div className="mb-3 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+        <div className="flex min-h-[3rem] flex-wrap content-start items-baseline gap-x-1.5 gap-y-1">
           <span className="whitespace-nowrap text-lg font-bold text-gray-900 dark:text-white">
-            {formatPrice(product.sellingPrice || product.price)}
+            {Number.isFinite(sellingPrice) && sellingPrice > 0 ? formatPrice(sellingPrice) : 'Price unavailable'}
           </span>
-          {product.mrp && product.mrp > (product.sellingPrice || product.price) && (
-            <>
-              <span className="whitespace-nowrap text-xs text-gray-500 line-through dark:text-gray-400">
-                {formatPrice(product.mrp)}
+          {Number.isFinite(mrp) && mrp > 0 && (
+              <span className={`whitespace-nowrap text-xs text-gray-500 dark:text-gray-400 ${discount ? 'line-through' : ''}`}>
+                MRP {formatPrice(mrp)}
               </span>
+          )}
+          {discount > 0 && (
               <span className="whitespace-nowrap text-xs font-semibold text-green-600 dark:text-green-400">
-                {Math.round(((product.mrp - (product.sellingPrice || product.price)) / product.mrp) * 100)}% off
+                {discount}% off
               </span>
-            </>
+          )}
+        </div>
+
+        <div className="mb-3 flex min-h-5 flex-wrap items-center gap-x-2 text-xs">
+          <span className={stockKnown && stockCount > 0 ? 'text-green-700 dark:text-green-400' : 'text-gray-600 dark:text-gray-300'}>
+            {!stockKnown ? 'Stock unavailable' : stockCount > 0 ? 'In stock' : 'Out of stock'}
+          </span>
+          {Number.isFinite(rating) && rating > 0 && rating <= 5 && (
+            <span className="inline-flex items-center gap-1 text-gray-700 dark:text-gray-200">
+              <Star aria-hidden="true" className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+              <span aria-label={`${rating} out of 5 stars`}>{rating.toFixed(1)}</span>
+            </span>
           )}
         </div>
 
         {/* CTA Button */}
         <button
-          onClick={handleProductClick}
-          disabled={product.stock === 0}
-          className={`mt-auto min-h-11 w-full rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-            product.stock === 0
+          type="button"
+          onClick={handleAddToCart}
+          disabled={adding || !stockKnown || stockCount === 0}
+          className={`mt-auto min-h-11 w-full rounded-xl px-3 py-2 text-sm font-semibold transition-colors ${
+            !stockKnown || stockCount === 0
               ? 'bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 cursor-not-allowed'
-              : 'bg-blue-600 hover:bg-blue-700 text-white'
+              : storefront ? 'bg-gradient-to-r from-[#5422A6] to-[#7544b5] text-white shadow-sm hover:from-[#431a86] hover:to-[#5422A6]' : 'bg-blue-600 hover:bg-blue-700 text-white'
           }`}
         >
-          {product.stock === 0 ? 'Out of Stock' : 'View Product'}
+          {adding ? <Loader2 className="mx-auto h-5 w-5 animate-spin" aria-label="Checking availability" /> :
+            !stockKnown ? 'Stock unavailable' : stockCount === 0 ? 'Out of Stock' : 'Add to Cart'}
         </button>
       </div>
     </article>

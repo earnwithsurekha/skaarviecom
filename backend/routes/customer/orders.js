@@ -4,13 +4,39 @@ const { QueryTypes } = require('sequelize');
 const { calculateCommission, creditPendingCommission, cancelCommission } = require('../../services/commissionService');
 const { sendOrderLifecycleNotifications } = require('../../services/orderLifecycleNotificationService');
 const { resolveVariantSelection } = require('../../utils/productVariants');
+const { checkDelivery, DeliveryError } = require('../../services/deliveryService');
+const { quoteCheckout, couponDiscount } = require('../../services/checkoutQuote');
+const { authMiddleware } = require('../../middleware/auth');
+const { createHash } = require('node:crypto');
+const { configuration, PaymentError } = require('../../services/cashfreeClient');
+const { snapshotCheckout } = require('../../services/gstService');
+const { randomUUID } = require('node:crypto');
+const replayData = (order) => ({ orderId:order.id,orderNumber:order.order_number,totalAmount:Number(order.total_amount),
+  finalAmount:Number(order.final_amount),discountAmount:Number(order.discount_amount),isGuestOrder:false });
+
+router.post('/coupons/validate', authMiddleware, async (req, res) => {
+  try {
+    const sequelize = require('../../config/database');
+    const quote = await quoteCheckout(req.body.items, sequelize);
+    const code = typeof req.body.code === 'string' ? req.body.code.trim().toUpperCase() : '';
+    const discount = await couponDiscount(code, quote.subtotal, sequelize);
+    return res.json({ status: 'success', data: {
+      code, discount, subtotal: quote.subtotal, shipping: quote.shippingFee,
+      platformFee: quote.platformFee, total: quote.total - discount,
+    } });
+  } catch (error) {
+    console.error('Coupon validation failed:', error);
+    return res.status(error.statusCode || 500).json({ status: 'error', message: error.statusCode ? error.message : 'Unable to validate coupon' });
+  }
+});
 
 // @route   POST /api/customer/orders
 // @desc    Create a new order (guest or authenticated)
 // @access  Public
 router.post('/orders', async (req, res) => {
   const sequelize = require('../../config/database');
-  const transaction = await sequelize.transaction();
+  let transaction;
+  let checkoutCustomerId, checkoutKey, checkoutHash;
 
   try {
     const {
@@ -18,14 +44,12 @@ router.post('/orders', async (req, res) => {
       shippingAddress,
       paymentMethod,
       referralCode,
-      totalAmount,
+      couponCode,
     } = req.body;
-
-    console.log('[Customer Order] Creating order:', { items: items.length, totalAmount, referralCode });
+    if (!['cod','cashfree'].includes(paymentMethod)) throw new PaymentError('Choose Cashfree online payment or Cash on Delivery',400);
 
     // Validate required fields
-    if (!items || items.length === 0) {
-      await transaction.rollback();
+    if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
         status: 'error',
         message: 'Cart is empty',
@@ -33,7 +57,6 @@ router.post('/orders', async (req, res) => {
     }
 
     if (!shippingAddress || !shippingAddress.fullName || !shippingAddress.mobile || !shippingAddress.email) {
-      await transaction.rollback();
       return res.status(400).json({
         status: 'error',
         message: 'Complete shipping information is required',
@@ -43,7 +66,6 @@ router.post('/orders', async (req, res) => {
     // Checkout requires an authenticated customer session.
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith('Bearer ')) {
-      await transaction.rollback();
       return res.status(401).json({
         status: 'error',
         message: 'Please sign in as a customer to place your order',
@@ -55,27 +77,66 @@ router.post('/orders', async (req, res) => {
       const { verifyToken } = require('../../utils/jwt');
       decoded = verifyToken(authHeader.substring(7));
     } catch {
-      await transaction.rollback();
       return res.status(401).json({ status: 'error', message: 'Invalid or expired customer session' });
     }
 
     const userId = decoded.id || decoded.userId;
     const [customer] = await sequelize.query(
-      'SELECT id FROM customers WHERE user_id = ?',
+      'SELECT c.id FROM customers c JOIN users u ON u.id = c.user_id WHERE c.user_id = ? AND u.is_active = 1',
       {
         replacements: [userId],
         type: QueryTypes.SELECT,
-        transaction
       }
     );
     if (!customer) {
-      await transaction.rollback();
       return res.status(403).json({
         status: 'error',
         message: 'A customer account is required to place an order',
       });
     }
     const customerId = customer.id;
+    checkoutCustomerId=customerId;
+    checkoutKey=req.body.checkoutKey || null;
+    if (checkoutKey && (typeof checkoutKey !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(checkoutKey)))
+      throw new PaymentError('Invalid checkout retry key',400);
+    if (paymentMethod === 'cashfree') {
+      configuration();
+      if (!checkoutKey) throw new PaymentError('Online checkout requires a retry key',400);
+    }
+    checkoutHash=createHash('sha256').update(JSON.stringify({
+      items:items.map(({productId,quantity,selectedSize,selectedColor,referralCode}) => ({productId,quantity,selectedSize,selectedColor,referralCode})),
+      shippingAddress:Object.fromEntries(Object.keys(shippingAddress).sort().map((key) => [key,shippingAddress[key]])),
+      paymentMethod,referralCode,couponCode,
+    })).digest('hex');
+    if (checkoutKey) {
+      const [existing] = await sequelize.query('SELECT * FROM orders WHERE customer_id=? AND checkout_key=?',
+        { replacements:[customerId,checkoutKey],type:QueryTypes.SELECT });
+      if (existing) {
+        if (existing.checkout_hash !== checkoutHash) throw new PaymentError('Checkout changed; use a new retry key',409);
+        return res.status(201).json({ status:'success',message:'Existing order recovered',data:replayData(existing) });
+      }
+    }
+
+    const delivery = await checkDelivery({ items, pin: shippingAddress.pincode, paymentMethod });
+    const unavailable = delivery.filter((product) => product.available === false);
+    const unchecked = delivery.filter((product) => product.available === null);
+    if (unavailable.length > 0) {
+      throw new DeliveryError(`Delivery is unavailable for: ${unavailable.map((product) => product.name || 'a cart product').join(', ')}. Remove these products to continue.`, 409);
+    }
+    if (unchecked.length > 0) {
+      throw new DeliveryError(`Delivery could not be checked for: ${unchecked.map((product) => product.name).join(', ')}. Please retry or remove these products.`, 503);
+    }
+
+    transaction = await sequelize.transaction();
+    const quote = await quoteCheckout(items, sequelize, transaction);
+    const code = typeof couponCode === 'string' ? couponCode.trim().toUpperCase() : '';
+    if (couponCode !== undefined && typeof couponCode !== 'string') throw Object.assign(new Error('Invalid coupon code'), { statusCode: 400 });
+    const discount = code ? await couponDiscount(code, quote.subtotal, sequelize, transaction) : 0;
+    const gstSnapshot = await snapshotCheckout(items,quote,discount,shippingAddress,sequelize,transaction);
+    if (gstSnapshot) for (const line of gstSnapshot.lines) line.orderItemId=randomUUID();
+    const totalAmount = gstSnapshot ? gstSnapshot.totalAmount : quote.total;
+    const finalAmount = gstSnapshot ? gstSnapshot.finalAmount : Math.round((totalAmount - discount) * 100) / 100;
+    console.log('[Customer Order] Creating order:', { items: items.length, totalAmount, referralCode });
 
     // Find reseller from referral code
     const resolvedReferralCode = referralCode
@@ -130,17 +191,21 @@ router.post('/orders', async (req, res) => {
     await sequelize.query(
       `INSERT INTO orders 
        (order_number, customer_id, reseller_id, total_amount, final_amount, 
-        shipping_address, payment_method, payment_status, order_status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 'new', NOW(), NOW())`,
+        shipping_fee, discount_amount, coupon_code, shipping_address, payment_method, checkout_key, checkout_hash, gst_snapshot,
+        payment_status, order_status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'new', NOW(), NOW())`,
       {
         replacements: [
           orderNumber,
           customerId,
           resellerId || null,
           totalAmount,
-          totalAmount,
+          finalAmount,
+          quote.shippingFee,
+          discount,
+          code || null,
           JSON.stringify(shippingAddress),
-          paymentMethod
+          paymentMethod, checkoutKey, checkoutKey ? checkoutHash : null, gstSnapshot ? JSON.stringify(gstSnapshot) : null
         ],
         type: QueryTypes.INSERT,
         transaction
@@ -251,13 +316,14 @@ router.post('/orders', async (req, res) => {
 
       await sequelize.query(
         `INSERT INTO order_items 
-         (order_id, product_id, manufacturer_id, product_name, product_sku,
+         (${gstSnapshot ? 'id, ' : ''}order_id, product_id, manufacturer_id, product_name, product_sku,
           quantity, selected_size, selected_color, cost_price, reseller_margin, skaarvi_margin, selling_price,
           item_total, platform_fee, manufacturer_amount, reseller_commission, skaarvi_revenue,
           created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+         VALUES (${gstSnapshot ? '?, ' : ''}?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
         {
           replacements: [
+            ...(gstSnapshot ? [gstSnapshot.lines[i].orderItemId] : []),
             orderId,
             product.id,
             product.manufacturer_id,
@@ -280,6 +346,13 @@ router.post('/orders', async (req, res) => {
           transaction
         }
       );
+      if (gstSnapshot) {
+        const line=gstSnapshot.lines[i];
+        const supplier=gstSnapshot.invoices.find((invoice) => invoice.lines.some((entry) => entry.itemIndex === i)).supplier;
+        await sequelize.query(`INSERT INTO order_item_taxes
+          (order_item_id,gst_rate,hsn,seller_gstin,taxable_amount,cgst,sgst,utgst,igst) VALUES (?,?,?,?,?,?,?,?,?)`,
+        { replacements:[line.orderItemId,line.rate,line.hsn,supplier.gstin,line.taxableAmount,line.cgst,line.sgst,line.utgst,line.igst],transaction });
+      }
 
       if (selectedVariant) {
         await sequelize.query(
@@ -301,7 +374,7 @@ router.post('/orders', async (req, res) => {
              sales_count = sales_count + ?
          WHERE id = ?`,
         {
-          replacements: [quantity, quantity, product.id],
+          replacements: [quantity, paymentMethod === 'cashfree' ? 0 : quantity, product.id],
           type: QueryTypes.UPDATE,
           transaction
         }
@@ -309,29 +382,30 @@ router.post('/orders', async (req, res) => {
     }
 
     // Credit pending commission to reseller wallet
-    if (resellerId && totalCommission > 0) {
+    if (paymentMethod !== 'cashfree' && resellerId && totalCommission > 0) {
       await creditPendingCommission(orderId, orderNumber, resellerId, totalCommission, sequelize, transaction);
     }
 
     // Update customer total orders and spent
-    await sequelize.query(
+    if (paymentMethod !== 'cashfree') await sequelize.query(
       `UPDATE customers 
        SET total_orders = total_orders + 1,
            total_spent = total_spent + ?,
            updated_at = NOW()
        WHERE id = ?`,
       {
-        replacements: [totalAmount, customerId],
+        replacements: [finalAmount, customerId],
         type: QueryTypes.UPDATE,
         transaction
       }
     );
 
     await transaction.commit();
+    transaction=null;
 
     console.log('[Customer Order] Order created successfully:', orderNumber);
 
-    await sendOrderLifecycleNotifications({
+    if (paymentMethod !== 'cashfree') await sendOrderLifecycleNotifications({
       sequelize,
       orderId,
       event: 'placed',
@@ -344,12 +418,19 @@ router.post('/orders', async (req, res) => {
         orderId,
         orderNumber,
         totalAmount,
+        finalAmount,
+        discountAmount: discount,
         isGuestOrder: false,
       }
     });
 
   } catch (error) {
-    await transaction.rollback();
+    if (transaction && !transaction.finished) await transaction.rollback();
+    if (checkoutKey && checkoutCustomerId && (error.name === 'SequelizeUniqueConstraintError' || error.original?.code === 'ER_DUP_ENTRY')) {
+      const [existing]=await sequelize.query('SELECT * FROM orders WHERE customer_id=? AND checkout_key=?',
+        { replacements:[checkoutCustomerId,checkoutKey],type:QueryTypes.SELECT });
+      if (existing?.checkout_hash === checkoutHash) return res.status(201).json({ status:'success',message:'Existing order recovered',data:replayData(existing) });
+    }
     console.error('[Customer Order] Error creating order:', error);
     res.status(error.statusCode || 500).json({
       status: 'error',
@@ -482,12 +563,23 @@ router.get('/orders/:id', async (req, res) => {
         o.order_number,
         o.total_amount,
         o.final_amount,
+        o.shipping_fee,
+        o.discount_amount,
         o.shipping_address,
         o.payment_method,
         o.payment_status,
         o.order_status,
         o.created_at,
-        o.updated_at
+        o.updated_at,
+        o.delivered_at,
+        o.shipped_at,
+        o.tracking_number,
+        o.courier_partner,
+        o.cancelled_reason,
+        o.return_status,
+        o.return_reason,
+        o.refund_status,
+        o.refund_amount
        FROM orders o
        WHERE o.id = ? AND o.customer_id = ?`,
       {
@@ -523,6 +615,10 @@ router.get('/orders/:id', async (req, res) => {
       }
     );
 
+    const history = await sequelize.query(`SELECT status, notes, created_at FROM order_status_history
+      WHERE order_id = ? ORDER BY created_at ASC, id ASC`, { replacements: [id], type: QueryTypes.SELECT });
+    const [replacement] = await sequelize.query(`SELECT status, reason, admin_notes FROM customer_replacements
+      WHERE order_id = ? AND customer_id = ?`, { replacements: [id, customer.id], type: QueryTypes.SELECT });
     res.json({
       status: 'success',
       data: {
@@ -533,6 +629,8 @@ router.get('/orders/:id', async (req, res) => {
             : order.shipping_address,
         },
         items,
+        history,
+        replacement: replacement || null,
       }
     });
 
@@ -580,8 +678,8 @@ router.post('/orders/:id/cancel', async (req, res) => {
 
     const token = authHeader.substring(7);
     const jwt = require('jsonwebtoken');
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const userId = decoded.id;
+    const decoded = require('../../utils/jwt').verifyToken(token);
+    const userId = decoded.id || decoded.userId;
 
     // Get customer ID
     const [customer] = await sequelize.query(
@@ -605,9 +703,9 @@ router.post('/orders/:id/cancel', async (req, res) => {
     const [order] = await sequelize.query(
       `SELECT 
         id, order_number, customer_id, reseller_id, order_status, 
-        total_amount, commission_paid
+        total_amount, commission_paid, payment_method, payment_status, final_amount
       FROM orders 
-      WHERE id = ? AND customer_id = ?`,
+      WHERE id = ? AND customer_id = ? FOR UPDATE`,
       {
         replacements: [orderId, customer.id],
         type: QueryTypes.SELECT,
@@ -622,10 +720,20 @@ router.post('/orders/:id/cancel', async (req, res) => {
         message: 'Order not found or you do not have permission to cancel this order',
       });
     }
+    if (await require('../../services/shipping').hasActiveShipment(orderId, sequelize, transaction)) {
+      await transaction.rollback();
+      return res.status(409).json({ status: 'error', message: 'A carrier shipment is being arranged. Contact support to reconcile it before cancellation.' });
+    }
+    if (order.payment_method === 'cashfree') {
+      await transaction.rollback();
+      await require('../../services/cashfreePayments').cancelOrder(orderId,details ? `${reason}: ${details}` : reason,userId);
+      return res.json({ status:'success',message:'Order cancelled. Any verified payment is pending administrator refund approval.',
+        data:{orderId:order.id,orderNumber:order.order_number,status:'cancelled'} });
+    }
 
     // Check if order can be cancelled (only new or processing status)
     if (!['new', 'processing'].includes(order.order_status)) {
-      await transaction.rollback();
+      if (!transaction.finished) await transaction.rollback();
       return res.status(400).json({
         status: 'error',
         message: `Orders with status '${order.order_status}' cannot be cancelled`,
@@ -763,11 +871,11 @@ router.post('/orders/:id/cancel', async (req, res) => {
     });
 
   } catch (error) {
-    await transaction.rollback();
+    if (!transaction.finished) await transaction.rollback();
     console.error('[Customer Order] Cancel error:', error);
-    res.status(500).json({
+    res.status(error.statusCode || 500).json({
       status: 'error',
-      message: 'Failed to cancel order',
+      message: error.statusCode ? error.message : 'Failed to cancel order',
       error: error.message
     });
   }
@@ -815,7 +923,7 @@ router.post('/orders/:id/return', async (req, res) => {
 
     const token = authHeader.substring(7);
     const jwt = require('jsonwebtoken');
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = require('../../utils/jwt').verifyToken(token);
     const userId = decoded.id;
 
     // Get customer ID
@@ -840,9 +948,9 @@ router.post('/orders/:id/return', async (req, res) => {
     const [order] = await sequelize.query(
       `SELECT 
         id, order_number, customer_id, reseller_id, order_status, 
-        delivered_at, total_amount
+        delivered_at, total_amount, return_status
       FROM orders 
-      WHERE id = ? AND customer_id = ?`,
+      WHERE id = ? AND customer_id = ? FOR UPDATE`,
       {
         replacements: [orderId, customer.id],
         type: QueryTypes.SELECT,
@@ -866,6 +974,15 @@ router.post('/orders/:id/return', async (req, res) => {
         message: 'Only delivered orders can be returned',
         code: 'INVALID_STATUS',
       });
+    }
+
+    const [replacement] = await sequelize.query(`SELECT id FROM customer_replacements
+      WHERE order_id = ? AND status IN ('pending', 'approved')`, {
+      replacements: [orderId], type: QueryTypes.SELECT, transaction,
+    });
+    if (replacement || (order.return_status && order.return_status !== 'rejected')) {
+      await transaction.rollback();
+      return res.status(409).json({ status: 'error', message: 'A return or replacement is already active for this order.' });
     }
 
     // Check if order is within 7-day return window
@@ -998,7 +1115,7 @@ router.get('/returns', async (req, res) => {
 
     const token = authHeader.substring(7);
     const jwt = require('jsonwebtoken');
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = require('../../utils/jwt').verifyToken(token);
     const userId = decoded.id;
 
     // Get customer ID

@@ -163,63 +163,10 @@ router.get('/profile', authMiddleware, manufacturerOnly, async (req, res) => {
 // @desc    Update manufacturer profile
 // @access  Private (Manufacturer)
 router.put('/profile', authMiddleware, manufacturerOnly, async (req, res) => {
-  try {
-    const manufacturer = await Manufacturer.findOne({
-      where: { userId: req.user.id }
-    });
-
-    if (!manufacturer) {
-      return res.status(404).json({
-        status: 'error',
-        message: 'Manufacturer profile not found',
-      });
-    }
-
-    const {
-      companyName,
-      brandName,
-      contactPerson,
-      businessType,
-      address,
-      city,
-      state,
-      pincode,
-      bankAccountNumber,
-      bankIfscCode,
-      bankAccountHolder,
-      bankName,
-      upiId,
-    } = req.body;
-
-    await manufacturer.update({
-      companyName,
-      brandName,
-      contactPerson,
-      businessType,
-      address,
-      city,
-      state,
-      pincode,
-      bankAccountNumber,
-      bankIfscCode,
-      bankAccountHolder,
-      bankName,
-      upiId,
-    });
-
-    res.status(200).json({
-      status: 'success',
-      message: 'Profile updated successfully',
-      data: { manufacturer },
-    });
-  } catch (error) {
-    console.error('Update profile error:', error);
-    res.status(500).json({
-      status: 'error',
-      message: 'Failed to update profile',
-      error: error.message
-    });
-  }
+  return res.status(409).json({
+    status: 'error',
+    message: 'Profile changes require admin review. Submit them through /api/seller/profile.',
+  });
 });
 
 // @route   GET /api/manufacturers/pending

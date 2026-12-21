@@ -5,6 +5,7 @@ import { Search, CheckCircle, XCircle, DollarSign, Trash2, Star } from 'lucide-r
 import ConfirmModal from '@/components/ConfirmModal';
 import { toast } from 'react-hot-toast';
 import axios from 'axios';
+import ProductSearchInput from '@/components/ProductSearchInput';
 
 // Create axios instance with auth interceptor using relative URLs (Next.js rewrites handle proxy)
 const apiClient = axios.create({
@@ -34,7 +35,8 @@ export default function AdminProductsPage() {
   const [showPricingModal, setShowPricingModal] = useState(false);
   const [pricingForm, setPricingForm] = useState({
     skaarviMargin: 0,
-    resellerMargin: 0
+    resellerMargin: 0,
+    mrp: ''
   });
   const [saving, setSaving] = useState(false);
   
@@ -86,7 +88,8 @@ export default function AdminProductsPage() {
     setSelectedProduct(product);
     setPricingForm({
       skaarviMargin: parseFloat(product.skaarvi_margin) || parseFloat(product.skaarviMargin) || 0,
-      resellerMargin: parseFloat(product.reseller_margin) || parseFloat(product.resellerMargin) || 0
+      resellerMargin: parseFloat(product.reseller_margin) || parseFloat(product.resellerMargin) || 0,
+      mrp: product.mrp ?? ''
     });
     setShowPricingModal(true);
   };
@@ -97,9 +100,15 @@ export default function AdminProductsPage() {
     // Validation
     const skaarviMargin = parseFloat(pricingForm.skaarviMargin) || 0;
     const resellerMargin = parseFloat(pricingForm.resellerMargin) || 0;
+    const mrp = pricingForm.mrp === '' ? null : Number(pricingForm.mrp);
 
     if (skaarviMargin < 0 || resellerMargin < 0) {
       toast.error('Margins cannot be negative');
+      return;
+    }
+    if (mrp !== null && (!Number.isFinite(mrp) || mrp <= 0 ||
+      mrp < Math.round(calculateFinalPrice(selectedProduct.costPrice || selectedProduct.cost_price, skaarviMargin, resellerMargin) * 100) / 100)) {
+      toast.error('MRP must be a positive amount at least equal to the selling price');
       return;
     }
 
@@ -108,7 +117,8 @@ export default function AdminProductsPage() {
       
       const pricingData = {
         skaarviMargin,
-        resellerMargin
+        resellerMargin,
+        mrp
       };
       
       const response = await apiClient.put(`/api/admin/products/${selectedProduct.id}/pricing`, pricingData);
@@ -123,7 +133,7 @@ export default function AdminProductsPage() {
       }
     } catch (error) {
       console.error('Update pricing error:', error);
-      toast.error('Failed to update pricing');
+      toast.error(error.response?.data?.message || 'Failed to update pricing');
     } finally {
       setSaving(false);
     }
@@ -287,15 +297,16 @@ export default function AdminProductsPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Search */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5" style={{ color: 'rgb(var(--color-text-secondary))' }} />
-            <input
+            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 w-5 h-5 -translate-y-1/2" style={{ color: 'rgb(var(--color-text-secondary))' }} />
+            <ProductSearchInput
               type="text"
               placeholder="Search products..."
               value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
+              onChange={(search) => {
+                setSearchTerm(search);
                 setPagination(prev => ({ ...prev, currentPage: 1 }));
               }}
+              products={products}
               className="input w-full pl-10"
             />
           </div>
@@ -575,9 +586,26 @@ export default function AdminProductsPage() {
                 </div>
               </div>
 
+              <div>
+                <label htmlFor="product-mrp" className="block text-sm font-medium text-gray-700 mb-2">
+                  MRP (₹, optional)
+                </label>
+                <input
+                  id="product-mrp"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={pricingForm.mrp}
+                  onChange={(e) => setPricingForm(prev => ({ ...prev, mrp: e.target.value }))}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                  placeholder="Not set"
+                />
+                <p className="mt-1 text-xs text-gray-500">Enter the genuine MRP; it must not be below the selling price.</p>
+              </div>
+
               {/* Price Breakdown */}
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <h3 className="font-semibold text-gray-800 mb-3">Price Breakdown (Visible to Customer)</h3>
+                <h3 className="font-semibold text-gray-800 mb-3">Price Breakdown (Admin Only)</h3>
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between items-center">
                     <span className="text-gray-600">Manufacturer Cost:</span>
@@ -620,7 +648,7 @@ export default function AdminProductsPage() {
 
               <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
                 <p className="text-xs text-yellow-800">
-                  <strong>Note:</strong> The complete price breakdown will be visible to customers, showing transparency in pricing.
+                  <strong>Note:</strong> Customers see the selling price and MRP, not the margin breakdown.
                 </p>
               </div>
             </div>

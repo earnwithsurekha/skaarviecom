@@ -1,10 +1,21 @@
 import { NextResponse } from 'next/server';
+import { fetchBackend } from '@/lib/serverBackendUrl';
+import { getAuthToken } from '@/lib/getAuthToken';
 
-export async function POST() {
+export async function POST(request) {
   try {
+    const token = getAuthToken(request);
+    let status = 200;
+    let body = { status: 'success', message: 'Logged out successfully' };
+    if (token || request.cookies.get('refreshToken')?.value) {
+      const backend = await fetchBackend('/api/auth/logout', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+        body: JSON.stringify({ refreshToken: request.cookies.get('refreshToken')?.value }),
+      });
+      status = backend.status; body = await backend.json();
+    }
     const response = NextResponse.json(
-      { status: 'success', message: 'Logged out successfully' },
-      { status: 200 }
+      body, { status }
     );
 
     // Clear authentication cookies

@@ -243,6 +243,22 @@ export default function ProfilePage() {
     }
   };
 
+  const handleSaveKyc = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const response = await fetch('/api/reseller/profile/kyc', {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aadhaar_number: profile.aadhaar_number || '', pan_number: profile.pan_number || '' }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Unable to save KYC details');
+      toast.success('KYC details saved');
+    } catch (error) { toast.error(error.message || 'Unable to save KYC details'); }
+    finally { setSaving(false); }
+  };
+
   const handleChangePassword = async (e) => {
     e.preventDefault();
     
@@ -289,6 +305,7 @@ export default function ProfilePage() {
   };
 
   const tabs = [
+    { id: 'kyc', label: 'KYC Details', icon: Shield },
     { id: 'personal', label: 'Personal Info', icon: User },
     { id: 'address', label: 'Address', icon: MapPin },
     { id: 'bank', label: 'Bank & UPI', icon: CreditCard },
@@ -590,6 +607,18 @@ export default function ProfilePage() {
                 </div>
               </form>
             )}
+
+            {activeTab === 'kyc' && <form onSubmit={handleSaveKyc} className="space-y-5">
+              <h2 className="text-xl font-semibold text-gray-900 dark:text-white">KYC Details</h2>
+              <p className="text-sm text-gray-600 dark:text-gray-400">These details are private to your account and authorised administrators. Saving them does not mark KYC as verified or change earnings or payout rules.</p>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Aadhaar number
+                <input type="text" inputMode="numeric" autoComplete="off" maxLength={12} value={profile.aadhaar_number || ''} onChange={(e) => setProfile({ ...profile, aadhaar_number: e.target.value })} className="mt-2 block w-full rounded-lg border border-gray-300 bg-white p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+              </label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">PAN number
+                <input type="text" autoComplete="off" maxLength={10} value={profile.pan_number || ''} onChange={(e) => setProfile({ ...profile, pan_number: e.target.value.toUpperCase() })} className="mt-2 block w-full rounded-lg border border-gray-300 bg-white p-3 text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white" />
+              </label>
+              <button disabled={saving} className="rounded-lg bg-primary-600 px-5 py-3 text-white">Save KYC details</button>
+            </form>}
 
             {/* Bank Details Tab */}
             {activeTab === 'bank' && (

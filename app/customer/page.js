@@ -13,7 +13,13 @@ import {
   XCircle,
   Truck,
   Store,
-  ArrowRight
+  ArrowRight,
+  User,
+  MapPin,
+  Bell,
+  MessageCircle,
+  CreditCard,
+  FileText
 } from 'lucide-react';
 import { formatPrice } from '@/lib/cartUtils';
 import toast from 'react-hot-toast';
@@ -76,7 +82,7 @@ export default function CustomerDashboard() {
         // Calculate stats
         const totalOrders = orders.length;
         const pendingOrders = orders.filter(o => 
-          ['pending', 'processing'].includes(o.order_status)
+          ['new', 'pending', 'accepted', 'processing'].includes(o.order_status)
         ).length;
         const deliveredOrders = orders.filter(o => 
           o.order_status === 'delivered'
@@ -94,6 +100,8 @@ export default function CustomerDashboard() {
 
         // Set recent orders (top 5)
         setRecentOrders(orders.slice(0, 5));
+      } else {
+        throw new Error(data.message || 'Unable to load orders');
       }
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
@@ -105,6 +113,9 @@ export default function CustomerDashboard() {
 
   const getOrderStatusBadge = (status) => {
     const statusConfig = {
+      new: { icon: Clock, color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400' },
+      accepted: { icon: Package, color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400' },
+      returned: { icon: Package, color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/20 dark:text-purple-400' },
       pending: { icon: Clock, color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400' },
       processing: { icon: Package, color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400' },
       shipped: { icon: Truck, color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/20 dark:text-purple-400' },
@@ -159,6 +170,8 @@ export default function CustomerDashboard() {
   ];
 
   const quickActions = [
+    { title: 'My Profile', description: 'Manage account details', icon: User, href: '/customer/profile', color: 'from-purple-600 to-indigo-700' },
+    { title: 'Saved Addresses', description: 'Manage delivery addresses', icon: MapPin, href: '/customer/addresses', color: 'from-purple-600 to-indigo-700' },
     {
       title: 'Browse Products',
       description: 'Explore our latest collection',
@@ -180,6 +193,13 @@ export default function CustomerDashboard() {
       href: '/customer/wishlist',
       color: 'from-pink-600 to-rose-600',
     },
+    { title: 'Order Tracking', description: 'View courier details and order history', icon: Truck, href: '/customer/orders', color: 'from-purple-600 to-indigo-700' },
+    { title: 'Order Cancellation', description: 'Cancel eligible orders from order details', icon: XCircle, href: '/customer/orders', color: 'from-purple-600 to-indigo-700' },
+    { title: 'Returns / Replacements', description: 'Request within seven days of delivery', icon: Package, href: '/customer/returns', color: 'from-purple-600 to-indigo-700' },
+    { title: 'Refund Status', description: 'Check recorded refunds', icon: CreditCard, href: '/customer/refunds', color: 'from-purple-600 to-indigo-700' },
+    { title: 'Invoice Download', description: 'Download PDFs from order details', icon: FileText, href: '/customer/orders', color: 'from-purple-600 to-indigo-700' },
+    { title: 'Customer Support', description: 'Chat with our support team', icon: MessageCircle, href: '/customer/support', color: 'from-purple-600 to-indigo-700' },
+    { title: 'Notifications', description: 'Read account and order updates', icon: Bell, href: '/customer/notifications', color: 'from-purple-600 to-indigo-700' },
   ];
   const upgradeStatusClasses = {
     pending: 'bg-gradient-to-r from-yellow-500 to-orange-500',
@@ -198,7 +218,7 @@ export default function CustomerDashboard() {
   return (
     <div className="space-y-5 sm:space-y-8">
       {/* Welcome Header */}
-      <div className="rounded-lg bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-700 p-5 text-white sm:p-8">
+      <div className="premium-hero p-6 text-white sm:p-10">
         <h1 className="mb-1 text-xl font-bold sm:mb-2 sm:text-3xl">
           Welcome back, {user?.name || user?.full_name || 'Customer'}! 👋
         </h1>
@@ -207,7 +227,7 @@ export default function CustomerDashboard() {
         </p>
         <Link
           href="/customer/products"
-          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-blue-700"
+          className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#ffb16c] px-5 py-3 text-sm font-semibold text-[#28104f] transition-colors hover:bg-orange-200"
         >
           Start shopping
           <ArrowRight className="h-4 w-4" />
@@ -295,7 +315,7 @@ export default function CustomerDashboard() {
           return (
             <div
               key={stat.title}
-              className="card p-4 transition-colors sm:p-6"
+              className="card premium-stat p-4 transition-colors sm:p-6"
             >
               <div className="flex items-start justify-between">
                 <div>

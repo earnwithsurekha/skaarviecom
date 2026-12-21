@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, FileText, Package, Truck } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import ProductImageCarousel from '@/components/product/ProductImageCarousel';
+import ResellerProductActions from '@/components/product/ResellerProductActions';
 
 const formatCurrency = (value) => new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -162,6 +163,11 @@ export default function ResellerProductDetailsPage() {
               </dd>
             </div>
           </dl>
+          <div className="mt-4 rounded-lg border p-4" style={{ borderColor: 'rgb(var(--color-border))' }}>
+            <p className="font-semibold" style={{ color: 'rgb(var(--color-text))' }}>Reseller margin: {product.reseller_margin}%</p>
+            <p className="mt-1 text-sm" style={{ color: 'rgb(var(--color-text-secondary))' }}>Current platform pricing applies. Actual earnings and payouts are shown in your private dashboard; no new calculation model has been introduced.</p>
+            <ResellerProductActions productId={product.id} productName={product.name} />
+          </div>
 
           <div className="mt-5 space-y-3">
             <div className="flex items-start gap-2">

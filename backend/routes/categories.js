@@ -13,12 +13,15 @@ router.get('/', async (req, res) => {
       order: [['sortOrder', 'ASC'], ['name', 'ASC']],
     });
 
+    const activeIds = new Set(categories.map((category) => category.id));
+    const visibleCategories = categories.filter((category) => !category.parentId || activeIds.has(category.parentId));
+
     // Build category tree (parent-child structure)
-    const categoryTree = categories
+    const categoryTree = visibleCategories
       .filter(cat => !cat.parentId)
       .map(parent => ({
         ...parent.toJSON(),
-        children: categories
+        children: visibleCategories
           .filter(child => child.parentId === parent.id)
           .map(child => child.toJSON()),
       }));
@@ -28,7 +31,7 @@ router.get('/', async (req, res) => {
       message: 'Categories retrieved successfully',
       data: {
         categories: categoryTree,
-        allCategories: categories, // Flat list for dropdowns
+        allCategories: visibleCategories, // Flat list for dropdowns
       },
     });
   } catch (error) {

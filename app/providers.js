@@ -24,10 +24,10 @@ export function Providers({ children }) {
               style: {
                 background: 'rgb(var(--color-surface))',
                 color: 'rgb(var(--color-text))',
-                border: '2px solid rgb(var(--color-text))',
+                border: '1px solid rgb(var(--color-border))',
                 padding: '16px',
-                borderRadius: '0',
-                boxShadow: 'none',
+                borderRadius: '12px',
+                boxShadow: '0 12px 30px -12px rgba(30, 18, 50, 0.3)',
               },
               success: {
                 duration: 3000,

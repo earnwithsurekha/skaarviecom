@@ -1,4 +1,18 @@
 /** @type {import('tailwindcss').Config} */
+const brandPurple = {
+  50: '#f5f0fc',
+  100: '#ebe2f8',
+  200: '#d6c6ef',
+  300: '#bda3e4',
+  400: '#a47dd7',
+  500: '#5422A6',
+  600: '#5422A6',
+  700: '#431a86',
+  800: '#341568',
+  900: '#28104f',
+  950: '#1b0a36',
+};
+
 module.exports = {
   content: [
     './pages/**/*.{js,ts,jsx,tsx,mdx}',
@@ -6,43 +20,18 @@ module.exports = {
     './app/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   theme: {
-    borderRadius: {
-      none: '0px',
-      sm: '0px',
-      DEFAULT: '0px',
-      md: '0px',
-      lg: '0px',
-      xl: '0px',
-      '2xl': '0px',
-      '3xl': '0px',
-      full: '9999px',
-    },
-    boxShadow: {
-      sm: 'none',
-      DEFAULT: 'none',
-      md: 'none',
-      lg: 'none',
-      xl: 'none',
-      '2xl': 'none',
-      inner: 'none',
-      none: 'none',
-      card: 'none',
-      'card-hover': 'none',
-    },
     extend: {
+      boxShadow: {
+        card: '0 8px 24px -12px rgba(45, 20, 75, 0.18)',
+        'card-hover': '0 18px 36px -16px rgba(45, 20, 75, 0.28)',
+      },
       colors: {
-        primary: {
-          50: '#eef2ff',
-          100: '#e0e7ff',
-          200: '#c7d2fe',
-          300: '#a5b4fc',
-          400: '#818cf8',
-          500: '#6366f1',
-          600: '#4f46e5',
-          700: '#4338ca',
-          800: '#3730a3',
-          900: '#312e81',
-          950: '#1e1b4b',
+        primary: brandPurple,
+        // Existing blue utilities are used for primary actions across the app.
+        blue: brandPurple,
+        gray: {
+          50: '#F7F7FA',
+          900: '#171717',
         },
         success: {
           50: '#f0fdf4',

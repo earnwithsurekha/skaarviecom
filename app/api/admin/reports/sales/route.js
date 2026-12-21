@@ -20,6 +20,7 @@ export async function GET(request) {
       `/api/admin/reports/sales${queryString ? `?${queryString}` : ''}`,
       {
         method: 'GET',
+        cache: 'no-store',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -28,7 +29,7 @@ export async function GET(request) {
     );
 
     const data = await response.json();
-    return NextResponse.json(data, { status: response.status });
+    return NextResponse.json(data, { status: response.status, headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('Sales report proxy error:', error);
     return NextResponse.json(

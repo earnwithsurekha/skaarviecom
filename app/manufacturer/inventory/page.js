@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Minus, Edit, History } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import ProductSearchInput from '@/components/ProductSearchInput';
 
 export default function InventoryPage() {
   const router = useRouter();
@@ -135,11 +136,15 @@ export default function InventoryPage() {
         {/* Filters */}
         <div className="card mb-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <input
+            <ProductSearchInput
               type="text"
               placeholder="Search products..."
               value={filters.search}
-              onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+              onChange={(search) => {
+                setFilters({ ...filters, search });
+                setPagination((current) => ({ ...current, page: 1 }));
+              }}
+              products={products}
               className="input"
             />
             

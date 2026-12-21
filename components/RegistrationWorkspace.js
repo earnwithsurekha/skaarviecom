@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowLeft, Check } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 
 export default function RegistrationWorkspace({
   icon: Icon,
@@ -41,11 +42,9 @@ export default function RegistrationWorkspace({
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div className="flex min-w-0 items-center gap-3">
-              <div className="grid h-10 w-10 flex-none place-items-center bg-gradient-to-br from-blue-600 to-purple-600 text-white">
-                <Icon className="h-5 w-5" />
-              </div>
+              <BrandLogo className="h-10 w-10 flex-none dark:[filter:drop-shadow(0_0_2px_rgba(255,255,255,0.7))]" />
               <div className="min-w-0 leading-tight">
-                <p className="truncate text-sm font-bold">SKAARVI</p>
+                <p className="truncate text-sm font-bold">Skaarvi Shop</p>
                 <p className="truncate text-xs text-slate-500 dark:text-slate-400">{networkLabel}</p>
               </div>
             </div>
@@ -59,7 +58,7 @@ export default function RegistrationWorkspace({
 
       <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
         <div className="grid overflow-hidden border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900 lg:grid-cols-[350px_minmax(0,1fr)]">
-          <aside className="flex flex-col bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 p-6 text-white sm:p-8 lg:min-h-[760px] lg:p-10">
+          <aside className="flex flex-col bg-primary-600 p-6 text-white sm:p-8 lg:min-h-[760px] lg:p-10">
             <div>
               <div className="mb-7 inline-flex items-center gap-2 border border-white/25 px-3 py-2 text-xs font-bold uppercase">
                 <Icon className="h-4 w-4" />

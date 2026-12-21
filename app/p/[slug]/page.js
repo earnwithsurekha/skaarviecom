@@ -2,16 +2,21 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { 
-  ShoppingCart, Package, Truck,
+  ShoppingCart, Package,
   Check, AlertCircle
 } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import ProductImageCarousel from '@/components/product/ProductImageCarousel';
 import ProductSaveButton from '@/components/product/ProductSaveButton';
+import ProductShareButton from '@/components/product/ProductShareButton';
 import ProductVariantSelector from '@/components/product/ProductVariantSelector';
-import { addToCart } from '@/store/slices/cartSlice';
+import ProductDelivery from '@/components/product/ProductDelivery';
+import ProductPolicies from '@/components/product/ProductPolicies';
+import ProductReviews from '@/components/product/ProductReviews';
+import { addToCart, getCartItemId } from '@/store/slices/cartSlice';
+import { toast } from 'react-hot-toast';
 import { getVariantGalleryImages, normalizeProductImages } from '@/lib/productVariantMedia';
 
 export default function PublicProductPage() {
@@ -19,6 +24,7 @@ export default function PublicProductPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const dispatch = useDispatch();
+  const cartItems = useSelector((state) => state.cart.items);
   const referralCode = searchParams.get('ref');
   
   const [loading, setLoading] = useState(true);
@@ -40,8 +46,11 @@ export default function PublicProductPage() {
     && (!productUsesColors || variant.colorName === selectedColor)
   ));
   const availableStock = variants.length > 0
-    ? selectedVariant?.stockQuantity || 0
+    ? Math.min(Number(product?.stock_quantity) || 0, selectedVariant?.stockQuantity || 0)
     : product?.stock_quantity || 0;
+  const totalAvailable = variants.length
+    ? Math.min(Number(product?.stock_quantity) || 0, variants.reduce((total, variant) => total + Number(variant.stockQuantity), 0))
+    : Number(product?.stock_quantity) || 0;
   const galleryImages = getVariantGalleryImages(images, selectedSize, selectedColor);
 
   useEffect(() => {
@@ -115,8 +124,15 @@ export default function PublicProductPage() {
   };
 
   const handleAddToCart = () => {
-    if (variants.length > 0 && !selectedVariant) {
-      return;
+    if ((variants.length > 0 && !selectedVariant) || quantity < 1 || quantity > availableStock) {
+      toast.error('The selected quantity is not available');
+      return false;
+    }
+    const itemId = getCartItemId(product.id, selectedVariant?.sizeLabel, selectedVariant?.colorName);
+    const existing = cartItems.find((item) => getCartItemId(item.productId, item.selectedSize, item.selectedColor) === itemId);
+    if (existing && existing.quantity + quantity > availableStock) {
+      toast.error('The selected quantity exceeds the available stock');
+      return false;
     }
 
     dispatch(addToCart({
@@ -132,6 +148,7 @@ export default function PublicProductPage() {
     }));
 
     setAddedToCart(true);
+    return true;
   };
 
   if (loading) {
@@ -180,11 +197,18 @@ export default function PublicProductPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
           {/* Left Column - Images */}
-          <ProductImageCarousel
-            images={galleryImages}
-            productName={product.name}
-            resetKey={`${selectedSize}|${selectedColor}`}
-          />
+          <div className="space-y-4">
+            <ProductImageCarousel
+              images={galleryImages}
+              productName={product.name}
+              resetKey={`${selectedSize}|${selectedColor}`}
+              zoomEnabled
+            />
+            {videos.map((video, index) => <video key={`${video.video_url}-${index}`} controls className="w-full rounded-lg" poster={video.thumbnail_url || undefined}>
+              <source src={video.video_url} />
+              Your browser does not support video playback.
+            </video>)}
+          </div>
 
           {/* Right Column - Product Info & Purchase */}
           <div>
@@ -220,6 +244,7 @@ export default function PublicProductPage() {
                 <span className="text-4xl font-bold" style={{ color: 'rgb(var(--color-text))' }}>
                   ₹{product.selling_price}
                 </span>
+                {Number(product.mrp) > 0 && <span className="text-sm">MRP ₹{product.mrp}</span>}
                 {referralCode && (
                   <span 
                     className="text-sm px-3 py-1 rounded-full"
@@ -241,13 +266,11 @@ export default function PublicProductPage() {
                 </span>
                 <span 
                   className={`text-sm font-medium ${
-                    product.stock_quantity > 10 ? 'text-green-600' : 
-                    product.stock_quantity > 0 ? 'text-orange-500' : 'text-red-500'
+                    totalAvailable > 10 ? 'text-green-600' :
+                    totalAvailable > 0 ? 'text-orange-500' : 'text-red-500'
                   }`}
                 >
-                  {product.stock_status === 'in_stock' ? 'In Stock' : 
-                   product.stock_status === 'low_stock' ? `Only ${product.stock_quantity} left!` : 
-                   'Out of Stock'}
+                  {totalAvailable > 0 ? `${totalAvailable} in stock` : 'Out of Stock'}
                 </span>
               </div>
 
@@ -258,10 +281,12 @@ export default function PublicProductPage() {
                 onSelectSize={(size) => {
                   setSelectedSize(size);
                   setQuantity(1);
+                  setAddedToCart(false);
                 }}
                 onSelectColor={(color) => {
                   setSelectedColor(color);
                   setQuantity(1);
+                  setAddedToCart(false);
                 }}
               />
 
@@ -313,7 +338,7 @@ export default function PublicProductPage() {
                     if (addedToCart) router.push('/cart');
                     else handleAddToCart();
                   }}
-                  disabled={product.stock_status === 'out_of_stock' || (variants.length > 0 && !selectedVariant)}
+                  disabled={availableStock === 0 || (variants.length > 0 && !selectedVariant)}
                   className="w-full py-4 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50"
                   style={{ 
                     backgroundColor: addedToCart ? 'rgb(34, 197, 94)' : 'rgb(var(--color-primary))',
@@ -332,22 +357,25 @@ export default function PublicProductPage() {
                     </>
                   )}
                 </button>
+                <button type="button" disabled={availableStock === 0 || (variants.length > 0 && !selectedVariant)}
+                  onClick={() => { if (addedToCart || handleAddToCart()) router.push('/cart'); }}
+                  className="w-full rounded-lg border px-4 py-3 font-semibold disabled:opacity-50">
+                  Buy Now
+                </button>
 
                 <ProductSaveButton
                   productId={product.id}
                   source="referral_product_detail"
                   showLabel
                 />
+                <ProductShareButton productId={product.id} productName={product.name}
+                  productUrl={`/p/${product.slug}${referralCode ? `?ref=${encodeURIComponent(referralCode)}` : ''}`}
+                  source="referral_product_detail" showLabel />
               </div>
 
-              {/* Delivery Info */}
-              <div className="mt-6 pt-6 border-t" style={{ borderColor: 'rgb(var(--color-border))' }}>
-                <div className="flex items-center gap-2">
-                  <Truck className="w-5 h-5" style={{ color: 'rgb(var(--color-text) / 0.7)' }} />
-                  <span className="text-sm" style={{ color: 'rgb(var(--color-text) / 0.7)' }}>
-                    Delivery: {product.delivery_time || '3-5 business days'}
-                  </span>
-                </div>
+              <div className="mt-6 space-y-3">
+                <ProductDelivery productId={product.id} />
+                <ProductPolicies seller={product.manufacturer_name} warranty={product.specifications?.warranty || product.specifications?.Warranty} />
               </div>
             </div>
           </div>
@@ -423,13 +451,13 @@ export default function PublicProductPage() {
               <div>
                 {product.specifications ? (
                   <div className="space-y-3">
-                    {Object.entries(JSON.parse(product.specifications)).map(([key, value]) => (
+                    {Object.entries(product.specifications).map(([key, value]) => (
                       <div key={key} className="flex py-2 border-b" style={{ borderColor: 'rgb(var(--color-border))' }}>
                         <span className="w-1/3 font-medium" style={{ color: 'rgb(var(--color-text) / 0.7)' }}>
                           {key}
                         </span>
                         <span style={{ color: 'rgb(var(--color-text))' }}>
-                          {value}
+                          {value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')}
                         </span>
                       </div>
                     ))}
@@ -447,19 +475,21 @@ export default function PublicProductPage() {
                 <div>
                   <h4 className="font-semibold mb-2">Shipping Information</h4>
                   <p style={{ color: 'rgb(var(--color-text) / 0.7)' }}>
-                    {product.shipping_info || 'Free shipping on orders above ₹500.'}
+                    {product.shipping_info || 'Shipping charges are calculated at checkout.'}
                   </p>
                 </div>
                 <div>
                   <h4 className="font-semibold mb-2">Return Policy</h4>
                   <p style={{ color: 'rgb(var(--color-text) / 0.7)' }}>
-                    {product.return_policy || '7 days return policy applies.'}
+                    Return requests for delivered orders are subject to the 7-day order return process.
                   </p>
                 </div>
               </div>
             )}
           </div>
         </div>
+
+        <ProductReviews productId={product.id} />
 
         {/* Related Products */}
         {relatedProducts.length > 0 && (

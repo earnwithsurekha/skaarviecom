@@ -74,7 +74,7 @@ export default function ProductVariantSelector({
                   className="h-8 w-8 rounded-full transition-[opacity,border-color] disabled:cursor-not-allowed disabled:opacity-35"
                   style={{
                     backgroundColor: variant.colorHex || '#d1d5db',
-                    border: isSelected ? '3px solid #2563eb' : '1px solid rgba(0, 0, 0, 0.2)',
+                    border: isSelected ? '3px solid rgb(var(--color-primary))' : '1px solid rgba(0, 0, 0, 0.2)',
                   }}
                 >
                   <span className="sr-only">{variant.colorName}</span>

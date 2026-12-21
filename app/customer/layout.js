@@ -14,7 +14,11 @@ import {
   ShoppingCart,
   Heart,
   Truck,
-  Store
+  Store,
+  MapPin,
+  Bell,
+  MessageCircle,
+  CreditCard
 } from 'lucide-react';
 import { logout } from '@/store/slices/authSlice';
 import toast from 'react-hot-toast';
@@ -22,6 +26,7 @@ import ThemeSwitcher from '@/components/ThemeSwitcher';
 import NotificationBell from '@/components/NotificationBell';
 import PageLoader from '@/components/PageLoader';
 import MobileRoleNavigation from '@/components/navigation/MobileRoleNavigation';
+import BrandLogo from '@/components/BrandLogo';
 
 export default function CustomerLayout({ children }) {
   const router = useRouter();
@@ -180,6 +185,10 @@ export default function CustomerLayout({ children }) {
       href: '/customer/returns',
       icon: Package,
     },
+    { name: 'Refund Status', href: '/customer/refunds', icon: CreditCard },
+    { name: 'Saved Addresses', href: '/customer/addresses', icon: MapPin },
+    { name: 'Customer Support', href: '/customer/support', icon: MessageCircle },
+    { name: 'Notifications', href: '/customer/notifications', icon: Bell },
     {
       name: 'Wishlist',
       href: '/customer/wishlist',
@@ -245,9 +254,7 @@ export default function CustomerLayout({ children }) {
           {/* Logo */}
           <div className="flex items-center justify-between p-6 border-b" style={{ borderColor: 'rgb(var(--color-border))' }}>
             <div className={`flex items-center gap-3 ${desktopSidebarCollapsed ? 'lg:justify-center lg:w-full' : ''}`}>
-              <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'linear-gradient(to bottom right, rgb(var(--color-primary)), rgb(59 130 246))' }}>
-                <ShoppingCart className="h-6 w-6 text-white" />
-              </div>
+              <BrandLogo className="h-10 w-10 flex-shrink-0" />
               <div className={desktopSidebarCollapsed ? 'lg:hidden' : ''}>
                 <h1 className="text-xl font-bold" style={{ color: 'rgb(var(--color-text))' }}>Skaarvi</h1>
                 <p className="text-xs" style={{ color: 'rgb(var(--color-text-secondary))' }}>Customer Portal</p>
@@ -274,7 +281,7 @@ export default function CustomerLayout({ children }) {
           {/* User Info */}
           <div className={`p-4 border-b ${desktopSidebarCollapsed ? 'lg:flex lg:justify-center' : ''}`} style={{ borderColor: 'rgb(var(--color-border))' }}>
             <div className={`flex items-center gap-3 ${desktopSidebarCollapsed ? 'lg:flex-col lg:gap-2' : ''}`}>
-              <div className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'linear-gradient(to bottom right, rgb(var(--color-primary)), rgb(59 130 246))' }}>
+              <div className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgb(var(--color-primary))' }}>
                 <span className="text-white font-bold text-lg">
                   {user?.name?.[0]?.toUpperCase() || user?.full_name?.[0]?.toUpperCase() || 'C'}
                 </span>

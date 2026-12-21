@@ -11,7 +11,7 @@ export default function ThemeSwitcher() {
   const themeColors = {
     light: 'bg-white border-gray-300',
     dark: 'bg-gray-900 border-gray-700',
-    blue: 'bg-blue-500 border-blue-600',
+    blue: 'bg-[#3b82f6] border-[#2563eb]',
     green: 'bg-green-500 border-green-600',
     purple: 'bg-purple-500 border-purple-600',
     orange: 'bg-orange-500 border-orange-600',

@@ -229,8 +229,11 @@ router.put('/:id/status', authMiddleware, adminOnly, async (req, res) => {
   try {
     const { id } = req.params;
     const { status, remarks, trackingInfo } = req.body;
+    if (status === 'returned') return res.status(409).json({ status: 'error', message: 'Confirm warehouse receipt through Returns instead.' });
+    if (status === 'cancelled' && await require('../../services/shipping').hasActiveShipment(id))
+      return res.status(409).json({ status: 'error', message: 'Reconcile and cancel the carrier shipment first.' });
 
-    const validStatuses = ['pending', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'];
+    const validStatuses = ['new', 'accepted', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({
         status: 'error',
@@ -239,6 +242,9 @@ router.put('/:id/status', authMiddleware, adminOnly, async (req, res) => {
     }
 
     // Update order status
+    if (await require('../../services/cashfreePayments').changeStatus(id,status,remarks,req.user.id || req.user.userId,
+      trackingInfo ? { trackingNumber:trackingInfo.trackingNumber,courierPartner:trackingInfo.courier } : null))
+      return res.json({ status:'success',message:'Order status updated successfully' });
     let updateQuery = `
       UPDATE orders 
       SET order_status = :status,
@@ -304,9 +310,9 @@ router.put('/:id/status', authMiddleware, adminOnly, async (req, res) => {
     });
   } catch (error) {
     console.error('Order status update error:', error);
-    res.status(500).json({
+    res.status(error.statusCode || 500).json({
       status: 'error',
-      message: 'Failed to update order status',
+      message: error.statusCode ? error.message : 'Failed to update order status',
       error: error.message,
     });
   }
@@ -319,6 +325,10 @@ router.put('/:id/cancel', authMiddleware, adminOnly, async (req, res) => {
   try {
     const { id } = req.params;
     const { reason } = req.body;
+    if (await require('../../services/shipping').hasActiveShipment(id))
+      return res.status(409).json({ status: 'error', message: 'Reconcile and cancel the carrier shipment first.' });
+    if (await require('../../services/cashfreePayments').changeStatus(id,'cancelled',reason,req.user.id || req.user.userId))
+      return res.json({ status:'success',message:'Order cancelled; any verified payment awaits refund approval' });
 
     const [affectedRows] = await sequelize.query(`
       UPDATE orders 
@@ -363,9 +373,9 @@ router.put('/:id/cancel', authMiddleware, adminOnly, async (req, res) => {
     });
   } catch (error) {
     console.error('Order cancellation error:', error);
-    res.status(500).json({
+    res.status(error.statusCode || 500).json({
       status: 'error',
-      message: 'Failed to cancel order',
+      message: error.statusCode ? error.message : 'Failed to cancel order',
       error: error.message,
     });
   }

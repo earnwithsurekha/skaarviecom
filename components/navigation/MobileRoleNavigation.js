@@ -16,7 +16,7 @@ export default function MobileRoleNavigation({
 }) {
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 grid border-t bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden dark:bg-gray-900/95"
+      className="fixed inset-x-0 bottom-0 z-40 grid rounded-t-2xl border-t bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_rgba(30,18,50,0.10)] backdrop-blur-lg lg:hidden dark:bg-gray-900/95"
       style={{
         backgroundColor: 'rgb(var(--color-background))',
         borderColor: 'rgb(var(--color-border))',
@@ -32,7 +32,7 @@ export default function MobileRoleNavigation({
             key={item.href}
             href={item.href}
             onClick={() => onNavigate?.(item)}
-            className="relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1"
+            className="group relative flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 transition-colors"
             style={{
               color: active
                 ? 'rgb(var(--color-primary))'
@@ -41,10 +41,10 @@ export default function MobileRoleNavigation({
             aria-current={active ? 'page' : undefined}
           >
             {active && (
-              <span className="absolute inset-x-1/2 top-0 h-0.5 w-8 -translate-x-1/2 rounded-full bg-blue-600" />
+              <span className="absolute inset-x-1/2 top-0 h-0.5 w-8 -translate-x-1/2 rounded-full" style={{ backgroundColor: 'rgb(var(--color-primary))' }} />
             )}
             <span className="relative">
-              <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 2} />
+              <Icon className="h-5 w-5 motion-safe:transition-transform motion-safe:group-active:scale-90" strokeWidth={active ? 2.5 : 2} />
               {item.badge > 0 && (
                 <span className="absolute -right-3 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
                   {item.badge > 9 ? '9+' : item.badge}
@@ -59,7 +59,7 @@ export default function MobileRoleNavigation({
       <button
         type="button"
         onClick={onMoreToggle}
-        className="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1"
+        className="group flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 transition-colors"
         style={{
           color: moreOpen
             ? 'rgb(var(--color-primary))'
@@ -68,7 +68,7 @@ export default function MobileRoleNavigation({
         aria-label="More navigation options"
         aria-expanded={moreOpen}
       >
-        <MoreHorizontal className="h-5 w-5" strokeWidth={moreOpen ? 2.5 : 2} />
+        <MoreHorizontal className="h-5 w-5 motion-safe:transition-transform motion-safe:group-active:scale-90" strokeWidth={moreOpen ? 2.5 : 2} />
         <span className="text-[11px] font-medium">More</span>
       </button>
     </nav>

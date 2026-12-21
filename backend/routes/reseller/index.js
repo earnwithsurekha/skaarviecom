@@ -1,29 +1,7 @@
 const express = require('express');
 const router = express.Router();
 
-// Middleware to ensure user is a reseller
-const resellerOnly = (req, res, next) => {
-  if (!req.user) {
-    return res.status(401).json({ 
-      status: 'error',
-      message: 'Authentication required' 
-    });
-  }
-
-  // Allow access if user's role is 'reseller' OR if they have a resellerId
-  // (resellers logged in through customer portal will have resellerId but role='customer')
-  if (req.user.role !== 'reseller' && !req.user.resellerId) {
-    return res.status(403).json({ 
-      status: 'error',
-      message: 'Reseller access only. Your role: ' + req.user.role 
-    });
-  }
-
-  next();
-};
-
-// Apply reseller-only middleware to all routes
-router.use(resellerOnly);
+router.use(require('../../middleware/resellerAccess'));
 
 // Import route modules
 const dashboardRoutes = require('./dashboard');

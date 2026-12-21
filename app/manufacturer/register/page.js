@@ -856,7 +856,7 @@ export default function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 border border-blue-600 bg-gradient-to-r from-blue-600 to-purple-600 px-6 font-semibold text-white hover:-translate-y-0.5 hover:from-blue-700 hover:to-purple-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-indigo-400"
+                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 border border-primary-600 bg-primary-600 px-6 font-semibold text-white hover:-translate-y-0.5 hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-indigo-400"
               >
                 {loading ? (
                   <>

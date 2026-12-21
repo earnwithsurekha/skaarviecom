@@ -28,6 +28,7 @@ import toast from 'react-hot-toast';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import NotificationBell from '@/components/NotificationBell';
 import MobileRoleNavigation from '@/components/navigation/MobileRoleNavigation';
+import BrandLogo from '@/components/BrandLogo';
 
 export default function ResellerLayout({ children }) {
   const router = useRouter();
@@ -139,11 +140,12 @@ export default function ResellerLayout({ children }) {
     { name: 'Orders', href: '/reseller/orders', icon: ShoppingCart },
     { name: 'Earnings', href: '/reseller/earnings', icon: DollarSign },
     { name: 'Wallet', href: '/reseller/wallet', icon: Wallet },
-    { name: 'Withdrawals', href: '/reseller/withdrawals', icon: ArrowDownCircle },
+    { name: 'Payout History / Withdrawals', href: '/reseller/withdrawals', icon: ArrowDownCircle },
     { name: 'Referrals', href: '/reseller/referrals', icon: Users },
     { name: 'Leaderboard', href: '/reseller/leaderboard', icon: Trophy },
     { name: 'Media Center', href: '/reseller/media-center', icon: Download },
     { name: 'Analytics', href: '/reseller/analytics', icon: BarChart3 },
+    { name: 'Link / Sales Tracking', href: '/reseller/link-tracking', icon: BarChart3 },
     { name: 'Support', href: '/reseller/support', icon: HelpCircle },
     { name: 'Profile', href: '/reseller/profile', icon: User },
   ];
@@ -182,7 +184,10 @@ export default function ResellerLayout({ children }) {
         <div className="flex flex-col h-full">
           {/* Logo */}
           <div className="flex items-center justify-between h-16 px-6" style={{ borderBottom: '1px solid rgb(var(--color-border))' }}>
-            <h1 className="text-xl font-bold" style={{ color: 'rgb(var(--color-primary))' }}>Skaarvi Resell</h1>
+            <div className="flex items-center gap-2">
+              <BrandLogo className="h-8 w-8 flex-shrink-0" />
+              <h1 className="text-xl font-bold" style={{ color: 'rgb(var(--color-primary))' }}>Skaarvi Resell</h1>
+            </div>
             <button
               onClick={() => setSidebarOpen(false)}
               className="lg:hidden hover:opacity-70 transition-opacity"

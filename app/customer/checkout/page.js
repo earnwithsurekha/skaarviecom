@@ -18,6 +18,9 @@ import {
 import { clearCart, validateCart } from '@/store/slices/cartSlice';
 import { formatPrice } from '@/lib/cartUtils';
 import toast from 'react-hot-toast';
+import CheckoutDeliveryCheck from '@/components/CheckoutDeliveryCheck';
+import useDeliveryCheck from '@/hooks/useDeliveryCheck';
+import SavedAddressSelector from '@/components/customer/SavedAddressSelector';
 
 export default function CustomerCheckoutPage() {
   const router = useRouter();
@@ -55,6 +58,7 @@ export default function CustomerCheckoutPage() {
   });
   
   const [paymentMethod, setPaymentMethod] = useState('cod'); // 'cod' or 'razorpay'
+  const delivery = useDeliveryCheck(items, shippingInfo.pincode, paymentMethod);
 
   useEffect(() => {
     // Only redirect if cart is empty AND not currently processing an order AND not just placed
@@ -110,6 +114,10 @@ export default function CustomerCheckoutPage() {
 
   const handlePlaceOrder = async () => {
     if (!validateShippingInfo()) {
+      return;
+    }
+    if (!delivery.confirmed) {
+      toast.error('Check delivery and remove any unavailable products before placing your order.');
       return;
     }
 
@@ -208,6 +216,7 @@ export default function CustomerCheckoutPage() {
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-8">
           {/* Checkout Form */}
           <div className="min-w-0 space-y-4 lg:col-span-2 lg:space-y-6">
+            <SavedAddressSelector onSelect={setShippingInfo} />
             {/* Shipping Information */}
             <div className="min-w-0 rounded-lg p-4 shadow sm:p-6" style={{ backgroundColor: 'rgb(var(--color-surface))' }}>
               <h2 className="text-xl font-bold mb-4 flex items-center gap-2" style={{ color: 'rgb(var(--color-text))' }}>
@@ -411,6 +420,7 @@ export default function CustomerCheckoutPage() {
                 </label>
               </div>
             </div>
+            <CheckoutDeliveryCheck items={items} delivery={delivery} orderLoading={orderLoading} />
           </div>
 
           {/* Order Summary */}

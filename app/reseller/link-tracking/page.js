@@ -8,6 +8,7 @@ import {
   BarChart3, Activity
 } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import Link from 'next/link';
 
 export default function ReferralLinksPage() {
   const router = useRouter();
@@ -22,19 +23,20 @@ export default function ReferralLinksPage() {
   const [clicksData, setClicksData] = useState([]);
   const [productPerformance, setProductPerformance] = useState([]);
   const [copied, setCopied] = useState(false);
-  const [selectedPeriod, setSelectedPeriod] = useState('all');
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
     fetchReferralStats();
-  }, [selectedPeriod]);
+  }, []);
 
   const fetchReferralStats = async () => {
     setLoading(true);
     setErrorMessage('');
     try {
+      const token = localStorage.getItem('token');
+      const headers = { Authorization: `Bearer ${token}` };
       // Fetch reseller code
-      const codeResponse = await fetch('/api/reseller/referrals/my-code');
+      const codeResponse = await fetch('/api/reseller/referrals/my-code', { headers });
       const codeData = await codeResponse.json();
       
       if (!codeResponse.ok || codeData.status !== 'success') {
@@ -47,9 +49,10 @@ export default function ReferralLinksPage() {
       setReferralCode(code);
         
       // Fetch click statistics
-      const statsResponse = await fetch(`/api/track/click-stats/${encodeURIComponent(code)}`);
+      const statsResponse = await fetch(`/api/track/click-stats/${encodeURIComponent(code)}`, { headers });
       const statsData = await statsResponse.json();
         
+      if (!statsResponse.ok || statsData.status !== 'success') throw new Error(statsData.message || 'Unable to load click statistics');
       if (statsResponse.ok && statsData.status === 'success') {
         setStats({
           totalClicks: statsData.data.stats.total_clicks || 0,
@@ -63,14 +66,15 @@ export default function ReferralLinksPage() {
       }
 
       // Fetch dashboard stats for earnings and orders
-      const dashboardResponse = await fetch('/api/reseller/dashboard/stats');
+      const dashboardResponse = await fetch('/api/reseller/dashboard/stats', { headers });
       const dashboardData = await dashboardResponse.json();
       
+      if (!dashboardResponse.ok || dashboardData.status !== 'success') throw new Error(dashboardData.message || 'Unable to load sales statistics');
       if (dashboardData.status === 'success') {
         setStats(prev => ({
           ...prev,
-          totalOrders: dashboardData.data.totalOrders || 0,
-          totalEarnings: dashboardData.data.totalEarnings || 0
+          totalOrders: dashboardData.data.stats.totalOrders,
+          totalEarnings: dashboardData.data.stats.totalEarnings
         }));
       }
 
@@ -90,10 +94,6 @@ export default function ReferralLinksPage() {
     } catch (error) {
       console.error('Failed to copy:', error);
     }
-  };
-
-  const generateSampleLink = (productId = '123') => {
-    return `${window.location.origin}/p/product-${productId}?ref=${referralCode}`;
   };
 
   if (loading) {
@@ -196,7 +196,7 @@ export default function ReferralLinksPage() {
             Example Referral Link:
           </p>
           <code className="text-xs break-all" style={{ color: 'rgb(var(--color-text) / 0.7)' }}>
-            {generateSampleLink()}
+            <Link href="/reseller/products" className="underline">Generate a real product-sharing link from the catalogue</Link>
           </code>
         </div>
       </div>

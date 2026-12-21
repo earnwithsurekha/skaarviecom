@@ -8,10 +8,14 @@ import {
   List, Eye, Loader2, AlertCircle
 } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import ProductSearchInput from '@/components/ProductSearchInput';
+import { matchesProductSearch } from '@/lib/productSearch.mjs';
+import toast from 'react-hot-toast';
 
 export default function MediaDownloadCenterPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [products, setProducts] = useState([]);
   const [filteredProducts, setFilteredProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -22,50 +26,61 @@ export default function MediaDownloadCenterPage() {
   const [downloading, setDownloading] = useState({});
 
   useEffect(() => {
-    fetchData();
+    const fetchCategories = async () => {
+      try {
+        const response = await fetch('/api/categories');
+        const data = await response.json();
+        if (!response.ok || data.status !== 'success') throw new Error('Failed to load categories');
+        setCategories(data.data.allCategories || []);
+      } catch (error) {
+        console.error('Error fetching categories:', error);
+        toast.error('Failed to load categories');
+      }
+    };
+    fetchCategories();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const token = localStorage.getItem('token');
+        const params = new URLSearchParams({ limit: '100' });
+        if (searchQuery.trim()) params.set('search', searchQuery.trim());
+        if (selectedCategory) params.set('category', selectedCategory);
+        const response = await fetch(`/api/reseller/products?${params}`, {
+          headers: { 'Authorization': `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        const data = await response.json();
+        if (!response.ok || data.status !== 'success') throw new Error('Failed to load products');
+        if (!controller.signal.aborted) setProducts(data.data.products);
+      } catch (error) {
+        if (!controller.signal.aborted && error.name !== 'AbortError') {
+          console.error('Error fetching products:', error);
+          setProducts([]);
+          toast.error('Failed to load products');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setHasLoaded(true);
+        }
+      }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [searchQuery, selectedCategory]);
 
   useEffect(() => {
     filterProducts();
   }, [searchQuery, selectedCategory, products]);
 
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      // Fetch products with media
-      const token = localStorage.getItem('token');
-      const productsResponse = await fetch('/api/reseller/products?limit=100', {
-        headers: { 'Authorization': `Bearer ${token}` },
-      });
-      const productsData = await productsResponse.json();
-      
-      if (productsData.status === 'success') {
-        setProducts(productsData.data.products);
-        setFilteredProducts(productsData.data.products);
-      }
-
-      // Fetch categories
-      const categoriesResponse = await fetch('/api/categories');
-      const categoriesData = await categoriesResponse.json();
-      
-      if (categoriesData.status === 'success') {
-        setCategories(categoriesData.data.allCategories || []);
-      }
-
-    } catch (error) {
-      console.error('Error fetching data:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const filterProducts = () => {
     let filtered = [...products];
 
-    if (searchQuery) {
-      filtered = filtered.filter(p => 
-        p.name.toLowerCase().includes(searchQuery.toLowerCase())
-      );
+    if (searchQuery.trim()) {
+      filtered = filtered.filter((product) => matchesProductSearch(product, searchQuery));
     }
 
     if (selectedCategory) {
@@ -177,7 +192,7 @@ export default function MediaDownloadCenterPage() {
     setSelectedProduct(null);
   };
 
-  if (loading) {
+  if (loading && !hasLoaded) {
     return (
       <div className="flex justify-center items-center min-h-screen">
         <LoadingSpinner />
@@ -206,13 +221,14 @@ export default function MediaDownloadCenterPage() {
           {/* Search */}
           <div className="relative">
             <Search 
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5" 
+              className="pointer-events-none absolute left-3 top-1/2 z-10 w-5 h-5 -translate-y-1/2"
               style={{ color: 'rgb(var(--color-text) / 0.5)' }} 
             />
-            <input
+            <ProductSearchInput
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={setSearchQuery}
+              products={filteredProducts}
               placeholder="Search products..."
               className="w-full pl-10 pr-4 py-2 rounded-lg outline-none"
               style={{ 

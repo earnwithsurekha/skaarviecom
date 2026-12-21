@@ -82,65 +82,41 @@ export default function AdminDashboard() {
       title: 'Total Revenue',
       value: formatCurrency(dashboardData.businessOverview?.totalRevenue),
       icon: DollarSign,
-      color: 'blue',
-      bgColor: 'bg-blue-100 dark:bg-blue-900/20',
-      iconColor: 'text-blue-600 dark:text-blue-400',
     },
     {
       title: "Today's Revenue",
       value: formatCurrency(dashboardData.businessOverview?.todaysRevenue),
       icon: TrendingUp,
-      color: 'green',
-      bgColor: 'bg-green-100 dark:bg-green-900/20',
-      iconColor: 'text-green-600 dark:text-green-400',
     },
     {
       title: 'Monthly Revenue',
       value: formatCurrency(dashboardData.businessOverview?.monthlyRevenue),
       icon: Activity,
-      color: 'purple',
-      bgColor: 'bg-purple-100 dark:bg-purple-900/20',
-      iconColor: 'text-purple-600 dark:text-purple-400',
     },
     {
       title: 'Total Orders',
       value: formatNumber(dashboardData.businessOverview?.totalOrders),
       icon: ShoppingCart,
-      color: 'orange',
-      bgColor: 'bg-orange-100 dark:bg-orange-900/20',
-      iconColor: 'text-orange-600 dark:text-orange-400',
     },
     {
       title: 'Total Products',
       value: formatNumber(dashboardData.businessOverview?.totalProducts),
       icon: Package,
-      color: 'pink',
-      bgColor: 'bg-pink-100 dark:bg-pink-900/20',
-      iconColor: 'text-pink-600 dark:text-pink-400',
     },
     {
       title: 'Total Manufacturers',
       value: formatNumber(dashboardData.businessOverview?.totalManufacturers),
       icon: Store,
-      color: 'indigo',
-      bgColor: 'bg-indigo-100 dark:bg-indigo-900/20',
-      iconColor: 'text-indigo-600 dark:text-indigo-400',
     },
     {
       title: 'Total Resellers',
       value: formatNumber(dashboardData.businessOverview?.totalResellers),
       icon: Users,
-      color: 'cyan',
-      bgColor: 'bg-cyan-100 dark:bg-cyan-900/20',
-      iconColor: 'text-cyan-600 dark:text-cyan-400',
     },
     {
       title: 'Total Customers',
       value: formatNumber(dashboardData.businessOverview?.totalCustomers),
       icon: UserCheck,
-      color: 'teal',
-      bgColor: 'bg-teal-100 dark:bg-teal-900/20',
-      iconColor: 'text-teal-600 dark:text-teal-400',
     },
   ];
 
@@ -358,8 +334,8 @@ export default function AdminDashboard() {
                           {card.value}
                         </p>
                       </div>
-                      <div className={`p-3 rounded-lg ${card.bgColor}`}>
-                        <Icon className={`w-6 h-6 ${card.iconColor}`} />
+                      <div className="p-3 rounded-lg bg-primary-100 dark:bg-primary-900/20">
+                        <Icon className="w-6 h-6 text-primary-600 dark:text-primary-300" />
                       </div>
                     </div>
                   </div>
@@ -414,41 +390,41 @@ export default function AdminDashboard() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <button
                 onClick={() => router.push('/admin/manufacturers')}
-                className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg p-6 text-left transition-colors"
+                className="bg-primary-600 hover:bg-primary-700 text-white rounded-lg p-6 text-left transition-colors"
               >
                 <Store className="w-8 h-8 mb-2" />
                 <p className="font-semibold">Manage Manufacturers</p>
-                <p className="text-sm text-blue-100 mt-1">
+                <p className="text-sm text-primary-100 mt-1">
                   {dashboardData.statusDistribution?.pendingManufacturers || 0} pending approval
                 </p>
               </button>
               <button
                 onClick={() => router.push('/admin/products')}
-                className="bg-purple-600 hover:bg-purple-700 text-white rounded-lg p-6 text-left transition-colors"
+                className="bg-primary-600 hover:bg-primary-700 text-white rounded-lg p-6 text-left transition-colors"
               >
                 <Package className="w-8 h-8 mb-2" />
                 <p className="font-semibold">Manage Products</p>
-                <p className="text-sm text-purple-100 mt-1">
+                <p className="text-sm text-primary-100 mt-1">
                   {dashboardData.statusDistribution?.pendingProducts || 0} pending approval
                 </p>
               </button>
               <button
                 onClick={() => router.push('/admin/orders')}
-                className="bg-green-600 hover:bg-green-700 text-white rounded-lg p-6 text-left transition-colors"
+                className="bg-primary-600 hover:bg-primary-700 text-white rounded-lg p-6 text-left transition-colors"
               >
                 <ShoppingCart className="w-8 h-8 mb-2" />
                 <p className="font-semibold">Manage Orders</p>
-                <p className="text-sm text-green-100 mt-1">
+                <p className="text-sm text-primary-100 mt-1">
                   {dashboardData.statusDistribution?.processingOrders || 0} processing
                 </p>
               </button>
               <button
                 onClick={() => router.push('/admin/settings')}
-                className="bg-gray-600 hover:bg-gray-700 text-white rounded-lg p-6 text-left transition-colors"
+                className="bg-primary-600 hover:bg-primary-700 text-white rounded-lg p-6 text-left transition-colors"
               >
                 <Activity className="w-8 h-8 mb-2" />
                 <p className="font-semibold">Settings</p>
-                <p className="text-sm text-gray-100 mt-1">Platform configuration</p>
+                <p className="text-sm text-primary-100 mt-1">Platform configuration</p>
               </button>
             </div>
           </div>
@@ -515,8 +491,8 @@ export default function AdminDashboard() {
               <AreaChart data={dashboardData.revenueBreakdown || generateSampleRevenueData()}>
                 <defs>
                   <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.8}/>
-                    <stop offset="95%" stopColor="#3B82F6" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#5422A6" stopOpacity={0.8}/>
+                    <stop offset="95%" stopColor="#5422A6" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200 dark:stroke-gray-700" />
@@ -531,7 +507,7 @@ export default function AdminDashboard() {
                   }} 
                   formatter={(value) => formatCurrency(value)}
                 />
-                <Area type="monotone" dataKey="revenue" stroke="#3B82F6" fillOpacity={1} fill="url(#colorRevenue)" />
+                <Area type="monotone" dataKey="revenue" stroke="#5422A6" fillOpacity={1} fill="url(#colorRevenue)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -697,9 +673,9 @@ export default function AdminDashboard() {
                   }} 
                 />
                 <Legend />
-                <Line type="monotone" dataKey="orders" stroke="#3B82F6" strokeWidth={2} name="Orders" />
-                <Line type="monotone" dataKey="revenue" stroke="#10B981" strokeWidth={2} name="Revenue (₹)" />
-                <Line type="monotone" dataKey="customers" stroke="#F59E0B" strokeWidth={2} name="New Customers" />
+                <Line type="monotone" dataKey="orders" stroke="#5422A6" strokeWidth={2} name="Orders" />
+                <Line type="monotone" dataKey="revenue" stroke="#FF9100" strokeWidth={2} name="Revenue (₹)" />
+                <Line type="monotone" dataKey="customers" stroke="#6b7280" strokeWidth={2} name="New Customers" />
               </LineChart>
             </ResponsiveContainer>
           </div>

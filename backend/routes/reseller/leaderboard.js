@@ -45,7 +45,7 @@ router.get('/', async (req, res) => {
         COALESCE(SUM(o.final_amount), 0) as total_sales,
         COALESCE(SUM(oi.reseller_commission), 0) as total_earnings,
         COALESCE(AVG(oi.reseller_commission), 0) as avg_commission_per_order,
-        (SELECT COUNT(*) FROM referral_clicks WHERE reseller_id = r.id ${dateCondition}) as total_clicks
+        (SELECT COUNT(*) FROM referral_clicks rc WHERE reseller_id = r.id ${period === 'monthly' ? "AND DATE_FORMAT(rc.clicked_at, '%Y-%m') = DATE_FORMAT(NOW(), '%Y-%m')" : ''}) as total_clicks
       FROM resellers r
       JOIN users u ON r.user_id = u.id
       LEFT JOIN orders o ON r.id = o.reseller_id 
@@ -95,7 +95,7 @@ router.get('/', async (req, res) => {
           COALESCE(SUM(o.final_amount), 0) as total_sales,
           COALESCE(SUM(oi.reseller_commission), 0) as total_earnings,
           COALESCE(AVG(oi.reseller_commission), 0) as avg_commission_per_order,
-          (SELECT COUNT(*) FROM referral_clicks WHERE reseller_id = r.id ${dateCondition}) as total_clicks,
+          (SELECT COUNT(*) FROM referral_clicks rc WHERE reseller_id = r.id ${period === 'monthly' ? "AND DATE_FORMAT(rc.clicked_at, '%Y-%m') = DATE_FORMAT(NOW(), '%Y-%m')" : ''}) as total_clicks,
           (
             SELECT COUNT(*) + 1
             FROM (
@@ -147,13 +147,16 @@ router.get('/', async (req, res) => {
     }
 
     // Get top 3 for highlights
-    const topThree = rankedLeaderboard.slice(0, 3);
+    const visibleLeaderboard = rankedLeaderboard.map((row) => row.is_current_user ? row : {
+      ...row, total_sales: null, total_earnings: null, avg_commission_per_order: null,
+    });
+    const topThree = visibleLeaderboard.slice(0, 3);
 
     res.json({
       status: 'success',
       data: {
         period,
-        leaderboard: rankedLeaderboard,
+        leaderboard: visibleLeaderboard,
         top_three: topThree,
         current_user_position: currentUserRank || currentUserPosition,
         total_resellers: rankedLeaderboard.length

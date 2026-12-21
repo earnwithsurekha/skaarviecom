@@ -2,11 +2,9 @@ const express = require('express');
 const router = express.Router();
 const { sequelize } = require('../../models');
 const { authMiddleware, adminOnly } = require('../../middleware/auth');
-const { validateImageQuality } = require('../../middleware/upload');
-const { s3, bucket } = require('../../config/aws');
+const { validateImageQuality, uploadToS3 } = require('../../middleware/upload');
 const multer = require('multer');
 const path = require('path');
-const { v4: uuidv4 } = require('uuid');
 
 // Apply authentication middleware to all routes
 router.use(authMiddleware);
@@ -31,26 +29,15 @@ const upload = multer({
   }
 });
 
-// Helper function to save banner file to S3 after validation
-const saveBannerFile = async (file) => {
-  const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-  const filename = 'banner-' + uniqueSuffix + path.extname(file.originalname);
-  const s3Key = `banners/${filename}`;
-  
-  const params = {
-    Bucket: bucket,
-    Key: s3Key,
-    Body: file.buffer,
-    ContentType: file.mimetype
-  };
-  
-  try {
-    const result = await s3.upload(params).promise();
-    return result.Location;
-  } catch (error) {
-    throw new Error(`Failed to upload banner to S3: ${error.message}`);
-  }
-};
+const uploadBannerImages = upload.fields([{ name: 'image', maxCount: 1 }, { name: 'mobileImage', maxCount: 1 }]);
+
+const validLink = (url) => !url || /^(https?:\/\/|\/(?!\/))/i.test(url);
+
+function scheduleDates(startDate, endDate) {
+  const normalize = (value, end) => /^\d{4}-\d{2}-\d{2}$/.test(value || '')
+    ? `${value} ${end ? '23:59:59' : '00:00:00'}` : value || null;
+  return [normalize(startDate, false), normalize(endDate, true)];
+}
 
 /**
  * GET /api/admin/banners
@@ -101,6 +88,9 @@ router.get('/', async (req, res) => {
         b.title,
         b.description,
         b.image_url,
+        b.mobile_image_url,
+        b.cta_text,
+        b.display_layout,
         b.banner_type,
         b.link_url,
         b.link_type,
@@ -247,10 +237,12 @@ router.get('/:id', async (req, res) => {
  * POST /api/admin/banners
  * Create new banner
  */
-router.post('/', upload.single('image'), validateImageQuality, async (req, res) => {
+router.post('/', uploadBannerImages, validateImageQuality, async (req, res) => {
   try {
     const {
       title,
+      ctaText,
+      displayLayout = 'image',
       description,
       bannerType,
       linkUrl,
@@ -270,13 +262,20 @@ router.post('/', upload.single('image'), validateImageQuality, async (req, res) 
         message: 'Title and banner type are required',
       });
     }
+    if (!validLink(linkUrl)) return res.status(400).json({ success: false, message: 'Link must be an HTTP(S) URL or local path' });
+    if (!['image', 'split'].includes(displayLayout)) return res.status(400).json({ success: false, message: 'Invalid banner layout' });
+    if (displayLayout === 'split' && !ctaText?.trim()) return res.status(400).json({ success: false, message: 'Headline and CTA layout requires CTA text' });
+    if (displayLayout === 'split' && (!linkUrl && !(linkId && linkType !== 'none'))) {
+      return res.status(400).json({ success: false, message: 'A CTA requires a destination link' });
+    }
+    const [scheduledStart, scheduledEnd] = scheduleDates(startDate, endDate);
+    if (scheduledStart && scheduledEnd && scheduledStart > scheduledEnd) return res.status(400).json({ success: false, message: 'End date must be after start date' });
 
     // Get image URL from uploaded file or provided URL
     let imageUrl = req.body.imageUrl;
-    if (req.file) {
-      // Upload file to S3 after validation
-      imageUrl = await saveBannerFile(req.file);
-    }
+    if (req.files?.image?.[0]) imageUrl = await uploadToS3(req.files.image[0], 'banners');
+    let mobileImageUrl = req.body.mobileImageUrl || null;
+    if (req.files?.mobileImage?.[0]) mobileImageUrl = await uploadToS3(req.files.mobileImage[0], 'banners');
 
     if (!imageUrl) {
       return res.status(400).json({
@@ -289,10 +288,10 @@ router.post('/', upload.single('image'), validateImageQuality, async (req, res) 
 
     const insertQuery = `
       INSERT INTO banners (
-        id, title, description, image_url, banner_type, link_url, link_type, link_id,
+        id, title, description, image_url, mobile_image_url, cta_text, display_layout, banner_type, link_url, link_type, link_id,
         is_active, start_date, end_date, display_order, target, created_by, updated_by
       ) VALUES (
-        UUID(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        UUID(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
       )
     `;
 
@@ -301,13 +300,16 @@ router.post('/', upload.single('image'), validateImageQuality, async (req, res) 
         title,
         description || null,
         imageUrl,
+        mobileImageUrl,
+        ctaText || null,
+        displayLayout,
         bannerType,
         linkUrl || null,
         linkType,
         linkId || null,
         isActive === 'true' || isActive === true ? 1 : 0,
-        startDate || null,
-        endDate || null,
+        scheduledStart,
+        scheduledEnd,
         parseInt(displayOrder) || 0,
         target,
         userId,
@@ -333,11 +335,13 @@ router.post('/', upload.single('image'), validateImageQuality, async (req, res) 
  * PUT /api/admin/banners/:id
  * Update banner
  */
-router.put('/:id', upload.single('image'), validateImageQuality, async (req, res) => {
+router.put('/:id', uploadBannerImages, validateImageQuality, async (req, res) => {
   try {
     const { id } = req.params;
     const {
       title,
+      ctaText,
+      displayLayout,
       description,
       bannerType,
       linkUrl,
@@ -349,6 +353,14 @@ router.put('/:id', upload.single('image'), validateImageQuality, async (req, res
       displayOrder,
       target,
     } = req.body;
+
+    if (!title || !bannerType) return res.status(400).json({ success: false, message: 'Title and banner type are required' });
+    if (!validLink(linkUrl)) return res.status(400).json({ success: false, message: 'Link must be an HTTP(S) URL or local path' });
+    if (displayLayout !== undefined && !['image', 'split'].includes(displayLayout)) return res.status(400).json({ success: false, message: 'Invalid banner layout' });
+    if (displayLayout === 'split' && !ctaText?.trim()) return res.status(400).json({ success: false, message: 'Headline and CTA layout requires CTA text' });
+    if (displayLayout === 'split' && (!linkUrl && !(linkId && linkType !== 'none'))) return res.status(400).json({ success: false, message: 'A CTA requires a destination link' });
+    const [scheduledStart, scheduledEnd] = scheduleDates(startDate, endDate);
+    if (scheduledStart && scheduledEnd && scheduledStart > scheduledEnd) return res.status(400).json({ success: false, message: 'End date must be after start date' });
 
     const userId = req.user.id;
 
@@ -367,11 +379,9 @@ router.put('/:id', upload.single('image'), validateImageQuality, async (req, res
 
     // Handle image update
     let imageUrl = req.body.imageUrl || currentBanner[0].image_url;
-    if (req.file) {
-      // Upload new file to S3 after validation
-      imageUrl = await saveBannerFile(req.file);
-      // Note: Old S3 files can be cleaned up via lifecycle policies or manual cleanup
-    }
+    if (req.files?.image?.[0]) imageUrl = await uploadToS3(req.files.image[0], 'banners');
+    let mobileImageUrl = req.body.removeMobileImage === 'true' ? null : currentBanner[0].mobile_image_url;
+    if (req.files?.mobileImage?.[0]) mobileImageUrl = await uploadToS3(req.files.mobileImage[0], 'banners');
 
     const updateQuery = `
       UPDATE banners
@@ -379,6 +389,9 @@ router.put('/:id', upload.single('image'), validateImageQuality, async (req, res
         title = ?,
         description = ?,
         image_url = ?,
+        mobile_image_url = ?,
+        cta_text = ?,
+        display_layout = ?,
         banner_type = ?,
         link_url = ?,
         link_type = ?,
@@ -397,13 +410,16 @@ router.put('/:id', upload.single('image'), validateImageQuality, async (req, res
         title,
         description || null,
         imageUrl,
+        mobileImageUrl,
+        ctaText === undefined ? currentBanner[0].cta_text : ctaText || null,
+        displayLayout || currentBanner[0].display_layout || 'image',
         bannerType,
         linkUrl || null,
         linkType,
         linkId || null,
         isActive === 'true' || isActive === true ? 1 : 0,
-        startDate || null,
-        endDate || null,
+        scheduledStart,
+        scheduledEnd,
         parseInt(displayOrder) || 0,
         target,
         userId,

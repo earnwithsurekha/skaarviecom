@@ -1,5 +1,8 @@
 const { Sequelize } = require('sequelize');
+const fs = require('node:fs');
 require('dotenv').config();
+if (process.env.NODE_ENV === 'production' && /\.rds\.amazonaws\.com$/.test(process.env.DB_HOST || '') && !process.env.DB_SSL_CA_FILE)
+  throw new Error('Production RDS requires a verified CA bundle through DB_SSL_CA_FILE.');
 
 const sequelize = new Sequelize(
   process.env.DB_NAME,
@@ -24,6 +27,7 @@ const sequelize = new Sequelize(
     dialectOptions: {
       charset: 'utf8mb4',
       collate: 'utf8mb4_unicode_ci',
+      ...(process.env.DB_SSL_CA_FILE && { ssl: { ca: fs.readFileSync(process.env.DB_SSL_CA_FILE, 'utf8'), rejectUnauthorized: true, verifyIdentity: true } }),
     }
   }
 );

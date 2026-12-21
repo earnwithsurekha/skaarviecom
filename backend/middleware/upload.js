@@ -178,16 +178,10 @@ const validateImageQuality = async (req, res, next) => {
     
     // Handle different file upload patterns
     if (req.files) {
-      // For fields upload (product media)
-      if (req.files.images) {
-        imageFiles.push(...req.files.images);
-      }
-      
-      // For single field array upload
       if (Array.isArray(req.files)) {
-        // Filter only image files
-        const images = req.files.filter(file => file.mimetype.startsWith('image/'));
-        imageFiles.push(...images);
+        imageFiles.push(...req.files.filter(file => file.mimetype.startsWith('image/')));
+      } else {
+        imageFiles.push(...Object.values(req.files).flat().filter(file => file.mimetype.startsWith('image/')));
       }
     } else if (req.file?.mimetype.startsWith('image/')) {
       // For single file upload

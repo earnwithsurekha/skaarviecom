@@ -115,8 +115,9 @@ async function getProductWiseEarnings(manufacturerId, filters = {}) {
     // Build search condition
     let searchCondition = '';
     if (search) {
-      searchCondition = `AND p.name LIKE '%${search}%'`;
+      searchCondition = 'AND (p.name LIKE :search OR p.sku LIKE :search)';
     }
+    const searchReplacements = search ? { search: `%${search}%` } : {};
 
     // Validate sortBy
     const validSortFields = ['revenue', 'quantitySold', 'ordersCount', 'productName'];
@@ -148,7 +149,7 @@ async function getProductWiseEarnings(manufacturerId, filters = {}) {
       ORDER BY ${sortMapping[sortField]} ${sortOrder}
       LIMIT :limit OFFSET :offset
     `, {
-      replacements: { manufacturerId, limit: parseInt(limit), offset },
+      replacements: { manufacturerId, limit: parseInt(limit), offset, ...searchReplacements },
       type: sequelize.QueryTypes.SELECT,
     });
 
@@ -159,7 +160,7 @@ async function getProductWiseEarnings(manufacturerId, filters = {}) {
       WHERE p.manufacturer_id = :manufacturerId
         ${searchCondition}
     `, {
-      replacements: { manufacturerId },
+      replacements: { manufacturerId, ...searchReplacements },
       type: sequelize.QueryTypes.SELECT,
     });
 

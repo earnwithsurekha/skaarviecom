@@ -9,6 +9,7 @@ jest.mock('./manufacturerOrderEmailService', () => ({
   loadManufacturerOrderContexts: jest.fn(),
   sendManufacturerNewOrderEmails: jest.fn(),
 }));
+jest.mock('./marketing', () => ({ sendOrderWhatsApp: jest.fn().mockResolvedValue(undefined) }));
 
 const notificationService = require('./notificationService');
 const { sendOrderLifecycleEmail } = require('./orderEmailService');

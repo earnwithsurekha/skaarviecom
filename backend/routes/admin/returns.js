@@ -187,13 +187,15 @@ router.get('/:id', authMiddleware, adminOnly, async (req, res) => {
 // @route   POST /api/admin/returns/:id/approve
 // @desc    Approve a return request
 // @access  Private (Admin only)
-router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
+router.post(['/:id/approve', '/:id/receive'], authMiddleware, adminOnly, async (req, res) => {
   const sequelize = require('../../config/database');
-  const transaction = await sequelize.transaction();
+  let transaction;
 
   try {
+    transaction = await sequelize.transaction();
     const { id } = req.params;
     const { adminNotes } = req.body;
+    const receiving = req.path.endsWith('/receive');
 
     // Get user ID from token
     const authHeader = req.headers.authorization;
@@ -206,19 +208,18 @@ router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
     }
 
     const token = authHeader.substring(7);
-    const jwt = require('jsonwebtoken');
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const userId = decoded.id;
+    const decoded = require('../../utils/jwt').verifyToken(token);
+    const userId = decoded.id || decoded.userId;
 
     // Get order details
     const [order] = await sequelize.query(
       `SELECT 
         id, order_number, customer_id, reseller_id, return_status, 
-        total_amount, commission_paid
+        total_amount, commission_paid, order_status
       FROM orders 
-      WHERE id = ? AND return_status = 'pending'`,
+      WHERE id = ? AND return_status = ? AND order_status = 'delivered' FOR UPDATE`,
       {
-        replacements: [id],
+        replacements: [id, receiving ? 'approved' : 'pending'],
         type: QueryTypes.SELECT,
         transaction
       }
@@ -232,19 +233,24 @@ router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
       });
     }
 
-    // Update order with approval
+    if (receiving) {
+      await require('../../services/shipping').validateReceipt(id, req.body, transaction);
+      await sequelize.query('INSERT INTO return_receipts(order_id,reference,received_by) VALUES(?,?,?)',
+        { replacements: [id, req.body.receiptReference.trim(), userId], transaction });
+    }
+    // Approval schedules return handling; only confirmed receipt releases stock/refund eligibility.
     await sequelize.query(
       `UPDATE orders 
        SET return_status = 'approved',
-           return_approved_at = NOW(),
+           return_approved_at = COALESCE(return_approved_at, NOW()),
            admin_notes = ?,
-           order_status = 'returned',
-           refund_amount = total_amount,
+           order_status = IF(?, 'returned', order_status),
+           refund_amount = final_amount,
            refund_status = 'pending',
            updated_at = NOW()
        WHERE id = ?`,
       {
-        replacements: [adminNotes || 'Return request approved', id],
+        replacements: [adminNotes || (receiving ? 'Physical warehouse receipt confirmed' : 'Return pickup approved'), receiving, id],
         type: QueryTypes.UPDATE,
         transaction
       }
@@ -254,11 +260,12 @@ router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
     await sequelize.query(
       `INSERT INTO order_status_history 
        (order_id, status, notes, changed_by, created_at)
-       VALUES (?, 'returned', ?, ?, NOW())`,
+       VALUES (?, ?, ?, ?, NOW())`,
       {
         replacements: [
           id,
-          `Return approved by admin. ${adminNotes || ''}`,
+          receiving ? 'returned' : order.order_status,
+          receiving ? `Warehouse receipt: ${req.body.receiptReference}` : `Return pickup approved. ${adminNotes || ''}`,
           userId
         ],
         type: QueryTypes.INSERT,
@@ -266,9 +273,10 @@ router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
       }
     );
 
+    if (receiving) {
     // Restore product stock for each order item
     const orderItems = await sequelize.query(
-      'SELECT oi.product_id, oi.quantity, oi.manufacturer_id, oi.selected_size, oi.selected_color FROM order_items oi WHERE oi.order_id = ?',
+      'SELECT oi.product_id, oi.quantity, oi.manufacturer_id, oi.selected_size, oi.selected_color FROM order_items oi WHERE oi.order_id = ? ORDER BY oi.product_id,oi.id',
       {
         replacements: [id],
         type: QueryTypes.SELECT,
@@ -279,7 +287,7 @@ router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
     for (const item of orderItems) {
       // Get current stock before update
       const [productStock] = await sequelize.query(
-        'SELECT stock_quantity FROM products WHERE id = ?',
+        'SELECT stock_quantity FROM products WHERE id = ? FOR UPDATE',
         {
           replacements: [item.product_id],
           type: QueryTypes.SELECT,
@@ -287,7 +295,8 @@ router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
         }
       );
 
-      const previousStock = productStock ? productStock.stock_quantity : 0;
+      if (!productStock) throw Object.assign(new Error('Returned product inventory requires administrator review.'), { statusCode: 409 });
+      const previousStock = productStock.stock_quantity;
       const newStock = previousStock + item.quantity;
 
       // Restore stock
@@ -301,7 +310,7 @@ router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
       );
 
       if (item.selected_size || item.selected_color) {
-        await sequelize.query(
+        const [, restored] = await sequelize.query(
           `UPDATE product_variants
            SET stock_quantity = stock_quantity + ?
            WHERE product_id = ?
@@ -320,6 +329,7 @@ router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
             transaction
           }
         );
+        if (restored !== 1) throw Object.assign(new Error('Returned product variant inventory requires administrator review.'), { statusCode: 409 });
       }
 
       // Add stock log entry
@@ -334,7 +344,7 @@ router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
             item.quantity,
             previousStock,
             newStock,
-            `Stock restored due to order ${order.order_number} return approval`,
+            `Stock restored after order ${order.order_number} warehouse receipt`,
             userId
           ],
           type: QueryTypes.INSERT,
@@ -391,6 +401,7 @@ router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
       }
     }
 
+    }
     await transaction.commit();
 
     console.log('[Admin Returns] Return approved successfully:', order.order_number);
@@ -404,7 +415,7 @@ router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
 
     res.status(200).json({
       status: 'success',
-      message: 'Return request approved successfully',
+      message: receiving ? 'Warehouse receipt confirmed; stock restored and refund eligible' : 'Return pickup approved; stock and refund eligibility await physical receipt',
       data: {
         orderId: order.id,
         orderNumber: order.order_number,
@@ -413,12 +424,14 @@ router.post('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
     });
 
   } catch (error) {
-    await transaction.rollback();
-    console.error('[Admin Returns] Approve error:', error);
-    res.status(500).json({
+    if (transaction && !transaction.finished) {
+      try { await transaction.rollback(); }
+      catch (rollbackError) { console.error('[Admin Returns] Rollback failed:', rollbackError.code || rollbackError.name); }
+    }
+    console.error('[Admin Returns] Approve/receipt error:', error.code || error.name);
+    res.status(error.statusCode || 500).json({
       status: 'error',
-      message: 'Failed to approve return request',
-      error: error.message
+      message: error.statusCode ? error.message : 'Failed to process return request',
     });
   }
 });
@@ -454,7 +467,7 @@ router.post('/:id/reject', authMiddleware, adminOnly, async (req, res) => {
 
     const token = authHeader.substring(7);
     const jwt = require('jsonwebtoken');
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = require('../../utils/jwt').verifyToken(token);
     const userId = decoded.id;
 
     // Get order details

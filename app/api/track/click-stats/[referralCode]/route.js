@@ -1,11 +1,16 @@
 import { fetchBackend } from '@/lib/serverBackendUrl';
+import { getAuthToken } from '@/lib/getAuthToken';
 export async function GET(request, { params }) {
+  const token = getAuthToken(request);
+  if (!token) return Response.json({ status: 'error', message: 'Authentication required' }, { status: 401 });
   try {
     const { referralCode } = params;
     const response = await fetchBackend(
-      `/api/track/click-stats/${referralCode}`,
+      `/api/track/click-stats/${encodeURIComponent(referralCode)}`,
       {
+        cache: 'no-store',
         headers: {
+          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
       }

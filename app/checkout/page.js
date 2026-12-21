@@ -21,14 +21,21 @@ import {
 } from 'lucide-react';
 import { clearCart } from '@/store/slices/cartSlice';
 import { persistor } from '@/store';
-import { formatPrice } from '@/lib/cartUtils';
+import { formatCurrency as formatPrice } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import BrandLogo from '@/components/BrandLogo';
+import CheckoutDeliveryCheck from '@/components/CheckoutDeliveryCheck';
+import useDeliveryCheck from '@/hooks/useDeliveryCheck';
+import { checkoutRetryKey } from '@/lib/cashfreeCheckout';
+import { getCheckoutSummary } from '@/lib/checkoutSummary.mjs';
+
+const gstStates = [['01','Jammu and Kashmir'],['02','Himachal Pradesh'],['03','Punjab'],['04','Chandigarh'],['05','Uttarakhand'],['06','Haryana'],['07','Delhi'],['08','Rajasthan'],['09','Uttar Pradesh'],['10','Bihar'],['11','Sikkim'],['12','Arunachal Pradesh'],['13','Nagaland'],['14','Manipur'],['15','Mizoram'],['16','Tripura'],['17','Meghalaya'],['18','Assam'],['19','West Bengal'],['20','Jharkhand'],['21','Odisha'],['22','Chhattisgarh'],['23','Madhya Pradesh'],['24','Gujarat'],['26','Dadra and Nagar Haveli and Daman and Diu'],['27','Maharashtra'],['29','Karnataka'],['30','Goa'],['31','Lakshadweep'],['32','Kerala'],['33','Tamil Nadu'],['34','Puducherry'],['35','Andaman and Nicobar Islands'],['36','Telangana'],['37','Andhra Pradesh'],['38','Ladakh']];
 
 export default function CheckoutPage() {
   const router = useRouter();
   const dispatch = useDispatch();
   
-  const { items, total, subtotal, shipping, referralCode } = useSelector((state) => state.cart);
+  const { items, total, subtotal, shipping, platformFee, referralCode } = useSelector((state) => state.cart);
   const { isAuthenticated, user } = useSelector((state) => state.auth);
   const hasCustomerSession = isAuthenticated && (
     user?.role === 'customer' || Boolean(user?.customerId)
@@ -38,6 +45,12 @@ export default function CheckoutPage() {
   const [authMode, setAuthMode] = useState('email-password');
   const [loading, setLoading] = useState(false);
   const [orderLoading, setOrderLoading] = useState(false);
+  const [couponCode, setCouponCode] = useState('');
+  const [coupon, setCoupon] = useState(null);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [online,setOnline]=useState({enabled:false,message:'Checking online payment availability...'});
+  const [serverQuote,setServerQuote]=useState(null),[quoteError,setQuoteError]=useState('');
+  const summary = getCheckoutSummary({ subtotal, shipping, platformFee, total }, coupon, serverQuote);
   
   // Auth form states
   const [email, setEmail] = useState('');
@@ -63,9 +76,54 @@ export default function CheckoutPage() {
     city: '',
     state: '',
     pincode: '',
+    gstin: '',
   });
   
-  const [paymentMethod, setPaymentMethod] = useState('cod'); // 'cod' or 'razorpay'
+  const [paymentMethod, setPaymentMethod] = useState('cod');
+  const delivery = useDeliveryCheck(items, shippingInfo.pincode, paymentMethod);
+  useEffect(() => { setCoupon(null); }, [items]);
+  useEffect(() => {
+    let current=true;
+    fetch('/api/payments/config').then(async (response) => {
+      const body=await response.json();
+      if (!response.ok) throw new Error(body.message || 'Unable to check payment availability');
+      if (current) setOnline(body.data);
+    }).catch((error) => {if (current) setOnline({enabled:false,message:error.message});});
+    return () => {current=false;};
+  },[]);
+  useEffect(() => {
+    setServerQuote(null);setQuoteError('');
+    if (!hasCustomerSession || !items.length || !/^\d{6}$/.test(shippingInfo.pincode)) return;
+    const controller=new AbortController();
+    const timer=setTimeout(async () => {
+      try {
+        const response=await fetch('/api/payments/quote',{method:'POST',signal:controller.signal,
+          headers:{'Content-Type':'application/json',Authorization:`Bearer ${localStorage.getItem('token')}`},
+          body:JSON.stringify({items:items.map(({productId,quantity}) => ({productId,quantity})),shippingAddress:shippingInfo,couponCode:coupon?.code}),
+        });
+        const body=await response.json();
+        if (!response.ok) throw new Error(body.message || 'Unable to check order total');
+        setServerQuote(body.data);
+      } catch(error) {if (error.name !== 'AbortError') setQuoteError(error.message);}
+    },350);
+    return () => {clearTimeout(timer);controller.abort();};
+  },[items,shippingInfo,coupon?.code,hasCustomerSession]);
+
+  async function applyCoupon() {
+    if (!hasCustomerSession) { setShowAuthModal(true); return; }
+    setCouponLoading(true);
+    try {
+      const response = await fetch('/api/customer/coupons/validate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+        body: JSON.stringify({ code: couponCode, items: items.map(({ productId, quantity }) => ({ productId, quantity })) }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to apply coupon');
+      setCoupon(data.data);
+      toast.success('Coupon applied. It will be rechecked when placing your order.');
+    } catch (error) { setCoupon(null); toast.error(error.message || 'Unable to apply coupon'); }
+    finally { setCouponLoading(false); }
+  }
 
   useEffect(() => {
     // Only redirect if cart is empty AND not currently processing an order
@@ -284,6 +342,10 @@ export default function CheckoutPage() {
     if (!validateShippingInfo()) {
       return;
     }
+    if (!delivery.confirmed) {
+      toast.error('Check delivery and remove any unavailable products before placing your order.');
+      return;
+    }
 
     setOrderLoading(true);
 
@@ -301,7 +363,9 @@ export default function CheckoutPage() {
         paymentMethod,
         referralCode: referralCode || items[0]?.referralCode,
         totalAmount: total,
+        ...(coupon && { couponCode: coupon.code }),
       };
+      orderData.checkoutKey=await checkoutRetryKey(orderData);
 
       const token = localStorage.getItem('token');
       const headers = {
@@ -318,6 +382,10 @@ export default function CheckoutPage() {
       const data = await response.json();
 
       if (response.ok && (data.success || data.status === 'success')) {
+        if (paymentMethod === 'cashfree') {
+          router.push(`/customer/payment/${data.data.orderId}?pay=1`);
+          return;
+        }
         // Show success message
         toast.success('Order placed successfully!');
         
@@ -326,6 +394,7 @@ export default function CheckoutPage() {
         
         // Clear cart only after successful order creation
         dispatch(clearCart());
+        sessionStorage.removeItem('skaarvi-checkout-key');
         
         // Small delay to ensure cart is cleared before navigation
         setTimeout(() => {
@@ -442,6 +511,7 @@ export default function CheckoutPage() {
                       />
                     </div>
                   </div>
+                  <CheckoutDeliveryCheck items={items} delivery={delivery} orderLoading={orderLoading} />
                 </div>
 
                 {/* Address */}
@@ -463,6 +533,12 @@ export default function CheckoutPage() {
                 </div>
 
                 {/* City, State, Pincode */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">GSTIN (optional, registered recipient)</label>
+                  <input value={shippingInfo.gstin || ''} maxLength={15}
+                    onChange={(e) => setShippingInfo(prev => ({...prev,gstin:e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'')}))}
+                    className="w-full rounded-lg border px-4 py-3 dark:bg-gray-700" placeholder="Recipient GSTIN, if applicable" />
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -482,14 +558,12 @@ export default function CheckoutPage() {
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                       State <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <select
                       value={shippingInfo.state}
-                      onChange={(e) => setShippingInfo(prev => ({ ...prev, state: e.target.value }))}
+                      onChange={(e) => setShippingInfo(prev => ({ ...prev,state:e.target.value,stateCode:gstStates.find(([,name]) => name === e.target.value)?.[0] || '' }))}
                       className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:border-gray-400 dark:focus:border-gray-500 transition-colors duration-200"
-                      placeholder="Maharashtra"
                       required
-                    />
+                    ><option value="">Select state</option>{gstStates.map(([code,name]) => <option key={code} value={name}>{name}</option>)}</select>
                   </div>
 
                   <div>
@@ -532,20 +606,21 @@ export default function CheckoutPage() {
                   </span>
                 </label>
 
-                <label className="flex items-center p-4 border-2 border-gray-200 dark:border-gray-700 rounded-lg cursor-pointer hover:border-blue-500 dark:hover:border-blue-400 transition-colors opacity-50">
+                <label className={`flex items-center p-4 border-2 border-gray-200 dark:border-gray-700 rounded-lg transition-colors ${online.enabled ? 'cursor-pointer hover:border-blue-500' : 'opacity-50'}`}>
                   <input
                     type="radio"
                     name="paymentMethod"
-                    value="razorpay"
-                    checked={paymentMethod === 'razorpay'}
+                    value="cashfree"
+                    checked={paymentMethod === 'cashfree'}
                     onChange={(e) => setPaymentMethod(e.target.value)}
                     className="w-5 h-5 text-blue-600"
-                    disabled
+                    disabled={!online.enabled}
                   />
                   <span className="ml-3 text-gray-900 dark:text-white font-medium">
-                    Online Payment (Coming Soon)
+                    UPI / Debit & Credit Cards / Net Banking (Cashfree)
                   </span>
                 </label>
+                {!online.enabled && <p className="text-sm text-amber-700">{online.message}</p>}
               </div>
             </div>
           </div>
@@ -591,31 +666,52 @@ export default function CheckoutPage() {
               </div>
 
               {/* Price Breakdown */}
+              <div className="mb-5 space-y-3">
+                <label htmlFor="coupon-code" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Coupon code</label>
+                <div className="flex gap-2"><input id="coupon-code" className="min-w-0 flex-1 rounded border bg-transparent p-3" maxLength={40} value={couponCode}
+                  onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setCoupon(null); }} />
+                  <button type="button" disabled={couponLoading || orderLoading || !couponCode.trim()} onClick={applyCoupon} className="rounded bg-primary-600 px-4 py-3 text-white">{couponLoading ? 'Checking...' : 'Apply'}</button></div>
+                {coupon && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-green-700 dark:text-green-400"><span>{coupon.code}: save {formatPrice(coupon.discount)}</span><button type="button" className="underline" onClick={() => { setCoupon(null); setCouponCode(''); }}>Remove coupon</button></div>}
+              </div>
               <div className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-4 mb-6">
                 <div className="flex justify-between text-gray-600 dark:text-gray-400">
                   <span>Subtotal</span>
-                  <span className="font-semibold">{formatPrice(subtotal)}</span>
+                  <span className="font-semibold">{formatPrice(summary.subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-gray-600 dark:text-gray-400">
                   <span>Shipping</span>
                   <span className="font-semibold">
-                    {shipping === 0 ? (
+                    {summary.shipping === 0 ? (
                       <span className="text-green-600 dark:text-green-400">FREE</span>
                     ) : (
-                      formatPrice(shipping)
+                      formatPrice(summary.shipping)
                     )}
                   </span>
                 </div>
+                <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                  <span>Platform fee</span>
+                  <span className="font-semibold">{formatPrice(summary.platformFee)}</span>
+                </div>
+                {summary.discount > 0 && <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                  <span>Discount</span><span className="font-semibold">-{formatPrice(summary.discount)}</span>
+                </div>}
+                {summary.additionalTax > 0 && <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                  <span>Additional GST</span><span className="font-semibold">{formatPrice(summary.additionalTax)}</span>
+                </div>}
                 <div className="flex justify-between text-lg font-bold text-gray-900 dark:text-white border-t border-gray-200 dark:border-gray-700 pt-3">
                   <span>Total</span>
-                  <span>{formatPrice(total)}</span>
+                  <span>{formatPrice(summary.total)}</span>
                 </div>
+                {serverQuote?.gstEnabled && <p className="my-2 text-sm">Configured GST: {formatPrice(serverQuote.tax)} (inclusive/exclusive as approved). Supplier invoices become available after payment confirmation.</p>}
+                {quoteError && <p role="alert" className="my-2 text-sm text-red-600">{quoteError}</p>}
+                {hasCustomerSession && /^\d{6}$/.test(shippingInfo.pincode) && !serverQuote && !quoteError &&
+                  <p className="my-2 text-sm">Calculating verified order total...</p>}
               </div>
 
               {/* Place Order Button */}
               <button
                 onClick={handlePlaceOrder}
-                disabled={orderLoading}
+                disabled={orderLoading || Boolean(quoteError) || hasCustomerSession && !serverQuote || paymentMethod === 'cashfree' && !online.enabled}
                 className="w-full bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white py-4 rounded-lg font-bold text-lg flex items-center justify-center gap-2 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {orderLoading ? (
@@ -647,11 +743,9 @@ export default function CheckoutPage() {
             aria-label="Customer sign in"
           >
             <div className="absolute left-5 top-[calc(1rem+env(safe-area-inset-top))] flex items-center gap-2 sm:hidden">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600 text-white">
-                <ShoppingCart className="h-5 w-5" />
-              </div>
+              <BrandLogo className="h-10 w-10" />
               <div>
-                <p className="font-bold text-gray-900 dark:text-white">SKAARVI</p>
+                <p className="font-bold text-gray-900 dark:text-white">Skaarvi Shop</p>
                 <p className="text-xs text-gray-500 dark:text-gray-400">Secure checkout</p>
               </div>
             </div>

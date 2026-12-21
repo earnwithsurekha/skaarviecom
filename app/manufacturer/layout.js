@@ -22,6 +22,7 @@ import toast from 'react-hot-toast';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import NotificationBell from '@/components/NotificationBell';
 import MobileRoleNavigation from '@/components/navigation/MobileRoleNavigation';
+import BrandLogo from '@/components/BrandLogo';
 
 export default function ManufacturerLayout({ children }) {
   const router = useRouter();
@@ -77,12 +78,18 @@ export default function ManufacturerLayout({ children }) {
 
   const navigation = [
     { name: 'Dashboard', href: '/manufacturer/dashboard', icon: LayoutDashboard },
+    { name: 'Business / KYC / Bank', href: '/manufacturer/profile', icon: FileText },
     { name: 'Products', href: '/manufacturer/products', icon: Package },
+    { name: 'Bulk Upload', href: '/manufacturer/products/bulk', icon: Package },
     { name: 'Inventory', href: '/manufacturer/inventory', icon: Warehouse },
     { name: 'Orders', href: '/manufacturer/orders', icon: ShoppingCart },
+    { name: 'Returns / Replacements', href: '/manufacturer/returns', icon: ShoppingCart },
+    { name: 'Invoices', href: '/manufacturer/invoices', icon: FileText },
     { name: 'Analytics', href: '/manufacturer/analytics', icon: BarChart3 },
     { name: 'Earnings', href: '/manufacturer/earnings', icon: DollarSign },
     { name: 'Settlements', href: '/manufacturer/settlements', icon: Banknote },
+    { name: 'Commission / Payments', href: '/manufacturer/finances', icon: DollarSign },
+    { name: 'Support Tickets', href: '/manufacturer/support', icon: FileText },
     { name: 'Reports', href: '/manufacturer/reports', icon: FileText },
   ];
   const mobileNavigation = [
@@ -91,9 +98,9 @@ export default function ManufacturerLayout({ children }) {
     { name: 'Orders', href: '/manufacturer/orders', icon: ShoppingCart },
     { name: 'Inventory', href: '/manufacturer/inventory', icon: Warehouse },
   ];
-  const currentPage = navigation.find((item) => (
+  const currentPage = (navigation.find((item) => pathname === item.href) || navigation.find((item) => (
     pathname === item.href || pathname?.startsWith(`${item.href}/`)
-  ))?.name || 'Skaarvi';
+  )))?.name || 'Skaarvi';
 
   // If on registration page, render without layout
   if (pathname === '/manufacturer/register') {
@@ -117,7 +124,10 @@ export default function ManufacturerLayout({ children }) {
         <div className="flex flex-col h-full">
           {/* Logo */}
           <div className="flex items-center justify-between h-16 px-6" style={{ borderBottom: '1px solid rgb(var(--color-border))' }}>
-            <h1 className="text-xl font-bold" style={{ color: 'rgb(var(--color-primary))' }}>Skaarvi</h1>
+            <div className="flex items-center gap-2">
+              <BrandLogo className="h-8 w-8 flex-shrink-0" />
+              <h1 className="text-xl font-bold" style={{ color: 'rgb(var(--color-primary))' }}>Skaarvi</h1>
+            </div>
             <button
               onClick={() => setSidebarOpen(false)}
               className="lg:hidden hover:opacity-70 transition-opacity"
@@ -131,7 +141,7 @@ export default function ManufacturerLayout({ children }) {
           <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-700">
             {navigation.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname === item.href || pathname?.startsWith(item.href + '/');
+              const isActive = currentPage === item.name;
               return (
                 <Link
                   key={item.name}

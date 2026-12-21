@@ -4,17 +4,17 @@
 
 /* Theme Variables */
 :root {
-  --color-primary: 37 99 235;
+  --color-primary: 84 34 166;
   --color-success: 34 197 94;
   --color-warning: 251 191 36;
   --color-danger: 239 68 68;
   --color-background: 255 255 255;
-  --color-surface: 249 250 251;
-  --color-text: 17 24 39;
+  --color-surface: 247 247 250;
+  --color-text: 23 23 23;
   --color-text-secondary: 75 85 99;
   --color-border: 229 231 235;
-  --color-highlight: 37 99 235;
-  --color-accent: 147 51 234;
+  --color-highlight: 84 34 166;
+  --color-accent: 255 145 0;
   --color-ink: 15 23 42;
 }
 
@@ -68,7 +68,6 @@
   *::before,
   *::after {
     @apply border-gray-200;
-    box-shadow: none !important;
   }
   
   body {
@@ -76,11 +75,6 @@
     font-family: var(--font-space-grotesk), sans-serif;
     letter-spacing: 0;
     background-color: rgb(var(--color-surface));
-    background-image:
-      linear-gradient(rgb(var(--color-border) / 0.24) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(var(--color-border) / 0.24) 1px, transparent 1px);
-    background-size: 32px 32px;
-    background-attachment: fixed;
     color: rgb(var(--color-text));
   }
   
@@ -93,12 +87,8 @@
     letter-spacing: 0;
   }
 
-  button,
-  input,
-  select,
-  textarea,
-  dialog {
-    border-radius: 0;
+  :where(button, input:not([type='checkbox']):not([type='radio']), select, textarea) {
+    border-radius: 0.625rem;
   }
 
   :where(a[href], button, [role='button']) {
@@ -113,6 +103,10 @@
     outline-offset: 3px;
   }
 
+  :where(input, select, textarea):focus-visible {
+    outline-offset: -2px;
+  }
+
   :where(button:not(:disabled), [role='button'], a[href]):active {
     opacity: 0.82;
   }
@@ -125,28 +119,41 @@
 }
 
 @layer components {
-  /* Card styles */
-  .card {
-    @apply rounded-none p-6 transition-all duration-200;
-    background-color: rgb(var(--color-background));
-    border: 1px solid rgb(var(--color-border));
+  .storefront-nav-link {
+    @apply relative shrink-0 rounded-sm py-1 text-[#171717] transition-colors hover:text-[#5422A6] focus-visible:text-[#5422A6];
   }
 
-  .card:hover {
-    transform: translate(-2px, -2px);
+  .storefront-nav-link::after {
+    content: '';
+    @apply absolute inset-x-0 bottom-0 h-0.5 origin-left rounded-full bg-[#ff9100];
+    transform: scaleX(0);
+    transition: transform 180ms ease-out;
   }
-  
+
+  .storefront-nav-link:hover::after,
+  .storefront-nav-link:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  /* Card styles */
+  .card {
+    @apply rounded-2xl p-6 shadow-card transition-shadow duration-200;
+    background-color: rgb(var(--color-background));
+    border: 1px solid rgb(var(--color-border));
+    background-image: linear-gradient(135deg, rgb(var(--color-primary) / 0.025), transparent 60%);
+  }
+
   [data-theme='dark'] .card {
     @apply bg-gray-800 border-gray-700;
   }
 
   /* Button styles */
   .btn {
-    @apply px-4 py-2 rounded-none font-medium transition-all duration-200 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2;
+    @apply px-4 py-2 rounded-xl font-medium transition-all duration-200 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2;
   }
 
   .btn:not(:disabled):hover {
-    transform: translate(-1px, -1px);
+    transform: translateY(-2px);
   }
 
   .btn:not(:disabled):active {
@@ -223,7 +230,7 @@
 
   /* Input styles */
   .input {
-    @apply w-full px-4 py-2 rounded-none focus:outline-none transition-all;
+    @apply w-full px-4 py-2 rounded-xl focus:outline-none transition-all;
     background-color: rgb(var(--color-background));
     border: 1px solid rgb(var(--color-border));
     color: rgb(var(--color-text));
@@ -243,7 +250,7 @@
 
   /* Badge styles */
   .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-none text-xs font-medium;
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
   }
 
   .badge-success {
@@ -408,9 +415,32 @@
   animation: loading-bar 1.5s ease-in-out infinite;
 }
 
-@media (hover: hover) {
-  :where(.card, [class*='hover:shadow']):hover {
-    transform: translate(-2px, -2px);
+@keyframes storefront-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .storefront-reveal,
+  .storefront-product {
+    animation: storefront-reveal 0.45s ease-out;
+  }
+
+  .storefront-product {
+    transition: transform 0.2s ease-out;
+  }
+
+  @media (hover: hover) {
+    .storefront-product:hover,
+    .storefront-product:focus-within {
+      transform: translateY(-4px);
+    }
   }
 }
 
@@ -443,18 +473,181 @@
 }
 
 .registration-shell {
-  background-color: #f5f7fb;
-  background-image:
-    linear-gradient(rgba(37, 99, 235, 0.065) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(37, 99, 235, 0.065) 1px, transparent 1px);
-  background-size: 32px 32px;
+  background-color: #f7f5fb;
+  background-image: radial-gradient(ellipse at 10% 0%, rgb(233 222 251 / 0.8), transparent 38%),
+    radial-gradient(ellipse at 90% 15%, rgb(255 235 220 / 0.65), transparent 35%);
 }
 
 [data-theme='dark'] .registration-shell {
   background-color: #0f172a;
-  background-image:
-    linear-gradient(rgba(129, 140, 248, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(129, 140, 248, 0.06) 1px, transparent 1px);
+  background-image: radial-gradient(ellipse at 10% 0%, rgb(84 34 166 / 0.18), transparent 40%);
+}
+
+.portal-shell {
+  background-image: radial-gradient(ellipse at 90% 0%, rgb(var(--color-primary) / 0.12), transparent 35rem),
+    radial-gradient(ellipse at 0% 45%, rgb(var(--color-accent) / 0.045), transparent 28rem);
+}
+
+.portal-shell > aside {
+  box-shadow: 8px 0 32px -24px rgb(34 18 55 / 0.35);
+  background-image: linear-gradient(180deg, rgb(var(--color-primary) / 0.055), transparent 18rem);
+}
+
+.portal-shell > div > header {
+  box-shadow: 0 4px 20px -16px rgb(34 18 55 / 0.3);
+  background-image: linear-gradient(90deg, rgb(var(--color-primary) / 0.04), transparent 65%);
+}
+
+.storefront-shell {
+  background-image: radial-gradient(ellipse at 5% 15%, rgb(233 222 251 / 0.6), transparent 32rem),
+    radial-gradient(ellipse at 95% 45%, rgb(255 233 214 / 0.5), transparent 30rem);
+}
+
+[data-theme='dark'] .storefront-shell {
+  background-image: radial-gradient(ellipse at 5% 15%, rgb(84 34 166 / 0.16), transparent 32rem);
+}
+
+.premium-header {
+  background-image: linear-gradient(110deg, rgb(245 240 252 / 0.7), transparent 45%, rgb(255 246 235 / 0.6));
+}
+
+.premium-header::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: linear-gradient(90deg, #5422a6, #b493df 45%, #ffb05c);
+  pointer-events: none;
+}
+
+.premium-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  letter-spacing: -0.035em;
+}
+
+.premium-heading::before {
+  content: '';
+  width: 0.3rem;
+  height: 1.25em;
+  flex: none;
+  border-radius: 1rem;
+  background: linear-gradient(180deg, #5422a6, #ff9148);
+}
+
+.premium-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 1.75rem;
+  background: linear-gradient(115deg, #251047, #50218c 60%, #7847a1);
+  box-shadow: 0 18px 45px -24px rgb(66 23 112 / 0.65);
+}
+
+.premium-hero::before,
+.premium-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 50%;
+}
+
+.premium-hero::before {
+  width: 24rem;
+  height: 24rem;
+  right: -6rem;
+  top: -12rem;
+  border: 1px solid rgb(255 218 177 / 0.25);
+  box-shadow: 0 0 0 3rem rgb(255 255 255 / 0.025), 0 0 0 6rem rgb(255 255 255 / 0.025);
+}
+
+.premium-hero::after {
+  width: 22rem;
+  height: 22rem;
+  left: 30%;
+  bottom: -18rem;
+  background: #ff9148;
+  filter: blur(65px);
+  opacity: 0.4;
+}
+
+.premium-stat {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background-color: rgb(var(--color-background));
+  border-color: rgb(var(--color-border));
+  background-image: linear-gradient(145deg, rgb(var(--color-primary) / 0.035), transparent 65%);
+  box-shadow: 0 8px 28px -20px rgb(45 20 75 / 0.3);
+}
+
+.premium-stat::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, rgb(var(--color-primary) / 0.6), rgb(var(--color-accent) / 0.5));
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .premium-stat {
+    transition: box-shadow 220ms ease-out, transform 220ms ease-out;
+  }
+
+  .premium-stat:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 16px 35px -20px rgb(45 20 75 / 0.3);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portal-shell > aside nav a {
+    transition: color 180ms ease-out, background-color 180ms ease-out, transform 180ms ease-out;
+  }
+
+  .portal-shell > aside nav a:hover {
+    transform: translateX(3px);
+  }
+
+  .portal-shell main > div {
+    animation: portal-enter 320ms ease-out;
+  }
+}
+
+.homepage-partner-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow: 0 16px 36px -24px rgb(66 23 112 / 0.6);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .homepage-partner-card {
+    transition: transform 250ms ease-out, box-shadow 250ms ease-out;
+    animation: storefront-reveal 450ms ease-out;
+  }
+
+  .homepage-partner-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 22px 42px -24px rgb(66 23 112 / 0.65);
+  }
+
+  .homepage-partner-glow {
+    animation: partner-glow 5s ease-in-out 1;
+  }
+}
+
+@keyframes partner-glow {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-20px, 20px) scale(1.12); }
+}
+
+@keyframes portal-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @media (max-width: 1023px) {
@@ -541,9 +734,9 @@
 :is(.reseller-registration-form, .registration-workspace-form) textarea {
   min-height: 48px;
   border-color: #c7cbc4;
-  border-radius: 0;
+  border-radius: 0.75rem;
   background-color: #ffffff;
-  color: #0f172a;
+  color: #171717;
 }
 
 :is(.reseller-registration-form, .registration-workspace-form) textarea {
@@ -560,7 +753,7 @@
 :is(.reseller-registration-form, .registration-workspace-form) input:not([type='file']):focus,
 :is(.reseller-registration-form, .registration-workspace-form) select:focus,
 :is(.reseller-registration-form, .registration-workspace-form) textarea:focus {
-  border-color: #2563eb;
+  border-color: #5422A6;
 }
 
 [data-theme='dark'] :is(.reseller-registration-form, .registration-workspace-form) input:not([type='file']),
@@ -574,7 +767,7 @@
 [data-theme='dark'] :is(.reseller-registration-form, .registration-workspace-form) input:not([type='file']):focus,
 [data-theme='dark'] :is(.reseller-registration-form, .registration-workspace-form) select:focus,
 [data-theme='dark'] :is(.reseller-registration-form, .registration-workspace-form) textarea:focus {
-  border-color: #818cf8;
+  border-color: #bda3e4;
 }
 
 .registration-workspace-form [class*='border-red-500'] {

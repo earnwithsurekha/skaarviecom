@@ -1,11 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const { body, param, query, validationResult } = require('express-validator');
+const { Op } = require('sequelize');
 const { authMiddleware, manufacturerOnly, adminOrManufacturer } = require('../middleware/auth');
 const { uploadMiddleware, uploadProductFile, deleteFromS3, validateImageQuality } = require('../middleware/upload');
 const { Product, ProductImage, ProductVideo, ProductVariant, Category } = require('../models');
 const { PAGINATION, PRODUCT_STATUS, PLATFORM, UPLOAD_LIMITS } = require('../config/constants');
 const sequelize = require('../config/database');
+const sellerApproval = require('../middleware/sellerApproval');
+const { sellerProductStatus } = require('../services/sellerProductStatus');
 const {
   categoryRequiresSizes,
   getTotalVariantStock,
@@ -103,7 +106,9 @@ const validateProduct = [
     .isFloat({ min: 0.01 }).withMessage('Price must be greater than 0'),
   body('stockQuantity').optional().isInt({ min: 0 }).withMessage('Stock quantity must be a positive number'),
   body('lowStockThreshold').optional().isInt({ min: 0 }).withMessage('Low stock threshold must be a positive number'),
-  body('weight').optional().isFloat({ min: 0 }).withMessage('Weight must be a positive number'),
+  body('weight').notEmpty().withMessage('Product weight is required')
+    .bail().matches(/^\d+(?:\.\d{1,2})?$/).withMessage('Weight must have at most two decimal places')
+    .bail().isFloat({ min: 0.01, max: 999999.99 }).withMessage('Weight must be between 0.01 and 999999.99 kg'),
   body('deliveryDays').optional().isInt({ min: 0 }).withMessage('Delivery days must be a positive number'),
   body('shippingCharges').optional().isFloat({ min: 0 }).withMessage('Shipping charges must be a positive number'),
 ];
@@ -145,10 +150,11 @@ router.get('/', authMiddleware, manufacturerOnly, async (req, res) => {
       whereClause.categoryId = category;
     }
     if (search) {
-      whereClause[sequelize.Op.or] = [
-        { name: { [sequelize.Op.like]: `%${search}%` } },
-        { description: { [sequelize.Op.like]: `%${search}%` } },
-        { sku: { [sequelize.Op.like]: `%${search}%` } },
+      whereClause[Op.or] = [
+        { name: { [Op.like]: `%${search}%` } },
+        { description: { [Op.like]: `%${search}%` } },
+        { sku: { [Op.like]: `%${search}%` } },
+        { brandName: { [Op.like]: `%${search}%` } },
       ];
     }
 
@@ -297,6 +303,7 @@ router.get('/:id', authMiddleware, adminOrManufacturer, async (req, res) => {
 router.post('/', 
   authMiddleware, 
   manufacturerOnly, 
+  sellerApproval,
   uploadMiddleware.productMedia,
   validateImageQuality,
   validateProduct,
@@ -328,8 +335,13 @@ router.post('/',
         tags,
         variants: rawVariants,
         imageAssignments: rawImageAssignments,
-        status = PRODUCT_STATUS.PENDING_APPROVAL, // Submit for approval by default
+        status: requestedStatus,
       } = req.body;
+      let status;
+      try { status = sellerProductStatus(requestedStatus); } catch (error) {
+        await transaction.rollback();
+        return res.status(400).json({ status: 'error', message: error.message });
+      }
 
       // Apply platform-controlled pricing margins (manufacturers cannot set these)
       const resellerMargin = PLATFORM.DEFAULT_RESELLER_COMMISSION;
@@ -348,6 +360,10 @@ router.post('/',
         });
       }
 
+      if (status === PRODUCT_STATUS.PENDING_APPROVAL && !req.files?.images?.length) {
+        await transaction.rollback();
+        return res.status(400).json({ status: 'error', message: 'Add at least one product image before submitting for approval' });
+      }
       let variants;
       let newImageAssignments;
       try {
@@ -362,7 +378,7 @@ router.post('/',
         return res.status(400).json({ status: 'error', message: variantError.message });
       }
 
-      if (categoryRequiresSizes(category) && (variants.length === 0 || variants.some((variant) => !variant.sizeLabel))) {
+      if (status !== PRODUCT_STATUS.DRAFT && categoryRequiresSizes(category) && (variants.length === 0 || variants.some((variant) => !variant.sizeLabel))) {
         await transaction.rollback();
         return res.status(400).json({
           status: 'error',
@@ -541,6 +557,7 @@ router.post('/',
 router.put('/:id', 
   authMiddleware, 
   manufacturerOnly, 
+  sellerApproval,
   uploadMiddleware.productMedia,
   validateImageQuality,
   async (req, res) => {
@@ -589,6 +606,16 @@ router.put('/:id',
         existingImageAssignments: rawExistingImageAssignments,
         status,
       } = req.body;
+      let nextStatus;
+      try { nextStatus = sellerProductStatus(status, product.status); } catch (error) {
+        await transaction.rollback();
+        return res.status(400).json({ status: 'error', message: error.message });
+      }
+
+      if (weight !== undefined && (!/^\d+(?:\.\d{1,2})?$/.test(String(weight)) || Number(weight) < 0.01 || Number(weight) > 999999.99)) {
+        await transaction.rollback();
+        return res.status(400).json({ status: 'error', message: 'Weight must be between 0.01 and 999999.99 kg, with at most two decimal places' });
+      }
 
       // ADMIN-ONLY FIELDS: Reject if manufacturer tries to modify pricing margins
       if (resellerMargin !== undefined || skaarviMargin !== undefined) {
@@ -653,7 +680,7 @@ router.put('/:id',
         ? existingVariantCount === 0
         : variants.length === 0 || variants.some((variant) => !variant.sizeLabel);
 
-      if (categoryRequiresSizes(targetCategory) && missingRequiredSizes) {
+      if (nextStatus !== PRODUCT_STATUS.DRAFT && categoryRequiresSizes(targetCategory) && missingRequiredSizes) {
         await transaction.rollback();
         return res.status(400).json({
           status: 'error',
@@ -721,7 +748,7 @@ router.put('/:id',
       if (shippingCharges !== undefined) updateData.shippingCharges = parseFloat(shippingCharges);
       if (shippingInfo !== undefined) updateData.shippingInfo = shippingInfo;
       if (parsedTags !== undefined) updateData.tags = parsedTags;
-      if (status !== undefined) updateData.status = status;
+      updateData.status = nextStatus;
 
       await product.update(updateData, { transaction });
 
@@ -758,6 +785,10 @@ router.put('/:id',
         });
       }
 
+      if (nextStatus === PRODUCT_STATUS.PENDING_APPROVAL && retainedImageCount + imageFiles.length === 0) {
+        await transaction.rollback();
+        return res.status(400).json({ status: 'error', message: 'Add at least one product image before submitting for approval' });
+      }
       if (imageFiles.length > 0) {
         await uploadProductImages({
           files: imageFiles,

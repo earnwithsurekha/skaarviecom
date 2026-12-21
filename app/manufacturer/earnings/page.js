@@ -6,6 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { fetchEarningsOverview, fetchProductEarnings } from '@/store/slices/earningsSlice';
 import { DollarSign, TrendingUp, CreditCard, Clock, Search, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import ProductSearchInput from '@/components/ProductSearchInput';
 
 export default function EarningsPage() {
   const router = useRouter();
@@ -75,7 +76,7 @@ export default function EarningsPage() {
     },
   ];
 
-  if (loading && productEarnings.length === 0) {
+  if (loading && productEarnings.length === 0 && !searchTerm) {
     return (
       <div className="flex items-center justify-center h-screen">
         <Loader2 className="w-12 h-12 animate-spin text-primary-600" />
@@ -123,11 +124,12 @@ export default function EarningsPage() {
               <h2 className="text-xl font-semibold text-gray-900 dark:text-white">Product-wise Earnings</h2>
               <div className="flex w-full sm:w-auto">
                 <div className="relative w-full sm:w-auto">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
+                  <Search className="pointer-events-none absolute left-3 top-1/2 z-10 w-4 h-4 -translate-y-1/2 text-gray-400" />
+                  <ProductSearchInput
                     type="text"
                     value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
+                    onChange={setSearchTerm}
+                    products={productEarnings}
                     placeholder="Search products..."
                     className="h-11 w-full rounded-lg border border-gray-300 py-2 pl-10 pr-4 focus:ring-2 focus:ring-blue-500 sm:w-auto dark:border-gray-600 dark:bg-gray-700 dark:text-white"
                   />

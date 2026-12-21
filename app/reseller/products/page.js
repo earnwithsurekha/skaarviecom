@@ -19,6 +19,8 @@ import {
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import Image from 'next/image';
+import ProductSearchInput from '@/components/ProductSearchInput';
+import ResellerProductActions from '@/components/product/ResellerProductActions';
 
 export default function ProductsPage() {
   const router = useRouter();
@@ -84,7 +86,7 @@ export default function ProductsPage() {
       if (response.ok) {
         const data = await response.json();
         if (data.status === 'success') {
-          setCategories(data.data || []);
+          setCategories(data.data.allCategories || []);
         }
       }
     } catch (error) {
@@ -200,7 +202,7 @@ export default function ProductsPage() {
     filters.sortBy !== 'created_at' ? filters.sortBy : '',
   ].filter(Boolean).length;
 
-  if (loading && products.length === 0) {
+  if (loading && products.length === 0 && !searchInput) {
     return (
       <div className="flex items-center justify-center h-96">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2" style={{ borderColor: 'rgb(var(--color-primary))' }}></div>
@@ -250,12 +252,13 @@ export default function ProductsPage() {
 
       <div className="flex items-center gap-2 sm:hidden">
         <div className="relative min-w-0 flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <input
+          <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <ProductSearchInput
             type="search"
             placeholder="Search products"
             value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
+            onChange={setSearchInput}
+            products={products}
             className="h-11 w-full border border-gray-300 bg-white pl-9 pr-3 text-sm text-gray-900 outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           />
         </div>
@@ -397,12 +400,13 @@ export default function ProductsPage() {
         <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
           <div className="hidden md:col-span-2 md:block">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-              <input
+              <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-gray-400" />
+              <ProductSearchInput
                 type="text"
                 placeholder="Search products..."
                 value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
+                onChange={setSearchInput}
+                products={products}
                 className="w-full pl-10 pr-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white focus:outline-none focus:border-gray-400 dark:focus:border-gray-500 transition-colors duration-200"
               />
             </div>
@@ -444,7 +448,7 @@ export default function ProductsPage() {
           <div>
             <input
               type="number"
-              placeholder="Min profit (₹)"
+              placeholder="Min margin (%)"
               value={filters.minProfit}
               onChange={(e) => setFilters({ ...filters, minProfit: e.target.value })}
               className="w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white focus:outline-none focus:border-gray-400 dark:focus:border-gray-500 transition-colors duration-200"
@@ -546,6 +550,7 @@ export default function ProductsPage() {
                   </div>
                 </div>
 
+                <p className="mb-3 text-xs font-medium text-primary-600 sm:text-sm">Reseller margin: {product.reseller_margin}%</p>
                 <Link
                   href={`/reseller/products/${product.id}`}
                   className="flex min-h-10 w-full items-center justify-center px-2 text-center text-sm font-medium text-white transition-all hover:opacity-90"
@@ -554,6 +559,7 @@ export default function ProductsPage() {
                   <span className="sm:hidden">Details</span>
                   <span className="hidden sm:inline">View Details</span>
                 </Link>
+                <ResellerProductActions productId={product.id} productName={product.name} />
               </div>
             </div>
           ))}
@@ -566,6 +572,7 @@ export default function ProductsPage() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Product</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Category</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Selling Price</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Margin</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Stock</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Actions</th>
               </tr>
@@ -602,6 +609,7 @@ export default function ProductsPage() {
                   <td className="px-6 py-4 font-semibold text-gray-900 dark:text-white">
                     ₹{Number.parseFloat(product.selling_price).toFixed(2)}
                   </td>
+                  <td className="px-6 py-4 text-sm text-primary-600">{product.reseller_margin}%</td>
                   <td className="px-6 py-4">
                     <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStockBadge(product.stock_status)}`}>
                       {product.stock_status.replace('_', ' ')}

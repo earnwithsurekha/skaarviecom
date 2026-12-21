@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useDispatch, useSelector } from 'react-redux';
-import { Headphones, LogOut, MessageSquare, PackageSearch } from 'lucide-react';
+import { LogOut, MessageSquare, PackageSearch } from 'lucide-react';
 import { logout } from '@/store/slices/authSlice';
+import BrandLogo from '@/components/BrandLogo';
 
 const navigation = [
   { href: '/customersupport/chat', label: 'Chat', icon: MessageSquare },
@@ -34,11 +35,11 @@ export default function CustomerSupportShell({ children }) {
   if (user?.role !== 'customer_support') return null;
 
   return (
-    <div className="min-h-screen bg-[#eef3f7]">
-      <header className="border-b border-slate-700 bg-[#12324a] text-white">
+    <div className="min-h-screen bg-[#F7F7FA]">
+      <header className="border-b border-primary-700 bg-primary-600 text-white">
         <div className="mx-auto flex max-w-[96rem] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <Headphones className="h-6 w-6 shrink-0 text-[#52d1bd]" />
+            <BrandLogo className="h-8 w-8 shrink-0 [filter:drop-shadow(0_0_2px_rgba(255,255,255,0.7))]" />
             <div className="min-w-0">
               <p className="font-semibold">Skaarvi Customer Support</p>
               <p className="truncate text-xs text-slate-300">{user.email}</p>
@@ -54,7 +55,7 @@ export default function CustomerSupportShell({ children }) {
                     key={href}
                     href={href}
                     className={`flex h-9 items-center gap-2 rounded px-3 text-sm font-medium transition-colors ${
-                      isActive ? 'bg-white text-[#12324a]' : 'text-slate-200 hover:bg-white/10'
+                      isActive ? 'bg-white text-primary-600' : 'text-slate-200 hover:bg-white/10'
                     }`}
                   >
                     <Icon className="h-4 w-4" />

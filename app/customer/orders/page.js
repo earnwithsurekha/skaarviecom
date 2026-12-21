@@ -77,6 +77,9 @@ export default function CustomerOrdersPage() {
 
   const getOrderStatusBadge = (status) => {
     const statusConfig = {
+      new: { icon: Clock, color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400', label: 'Placed' },
+      accepted: { icon: Package, color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400', label: 'Accepted' },
+      returned: { icon: Package, color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/20 dark:text-purple-400', label: 'Returned' },
       pending: { 
         icon: Clock, 
         color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400',
@@ -173,11 +176,14 @@ export default function CustomerOrdersPage() {
               className="input pl-10 pr-8 appearance-none cursor-pointer"
             >
               <option value="all">All Orders</option>
+              <option value="new">Placed</option>
+              <option value="accepted">Accepted</option>
               <option value="pending">Pending</option>
               <option value="processing">Processing</option>
               <option value="shipped">Shipped</option>
               <option value="delivered">Delivered</option>
               <option value="cancelled">Cancelled</option>
+              <option value="returned">Returned</option>
             </select>
           </div>
         </div>

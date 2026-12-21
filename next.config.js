@@ -3,6 +3,14 @@ const nextConfig = {
   output: 'standalone', // Required for Docker deployment
   reactStrictMode: true,
   swcMinify: true,
+  async headers() {
+    return [{ source: '/:path*', headers: [
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      ...(process.env.ENFORCE_HTTPS === 'true' ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }] : []),
+    ] }];
+  },
   images: {
     domains: [
       'localhost',
@@ -39,6 +47,14 @@ const nextConfig = {
       || process.env.NEXT_PUBLIC_API_URL
       || 'http://localhost:5000';
     return [
+      {
+        source: '/api/seller/:path*',
+        destination: `${apiUrl}/api/seller/:path*`,
+      },
+      {
+        source: '/api/admin/seller/:path*',
+        destination: `${apiUrl}/api/admin/seller/:path*`,
+      },
       // Admin dashboard endpoints (direct to backend with auth header)
       {
         source: '/api/admin/dashboard/:path*',

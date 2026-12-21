@@ -6,29 +6,43 @@ import { useDispatch } from 'react-redux';
 import { logout } from '@/store/slices/authSlice';
 import { 
   LayoutDashboard, Users, Package, LogOut, Menu, X, Settings, 
-  ShoppingCart, UserCheck, FolderOpen, DollarSign, BarChart3, Wallet, ArrowUpRight, Award, TrendingUp, Image, MessageCircle
+  ShoppingCart, UserCheck, FolderOpen, DollarSign, BarChart3, Wallet, ArrowUpRight, Award, TrendingUp, Image, MessageCircle, LayoutGrid, Star
 } from 'lucide-react';
 import { useState, useTransition, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import ThemeSwitcher from '@/components/ThemeSwitcher';
 import MobileRoleNavigation from '@/components/navigation/MobileRoleNavigation';
+import BrandLogo from '@/components/BrandLogo';
+import api from '@/lib/api';
 
 export default function AdminLayout({ children }) {
+  const pathname = usePathname();
+  return pathname === '/admin' ? <>{children}</> : <AdminPortalLayout>{children}</AdminPortalLayout>;
+}
+
+function AdminPortalLayout({ children }) {
   const router = useRouter();
   const pathname = usePathname();
   const dispatch = useDispatch();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [optimisticPath, setOptimisticPath] = useState(null);
-
-  // If on the root /admin path, render without any auth checks (let page.js handle it)
-  const isRootAdminPath = pathname === '/admin';
-  if (isRootAdminPath) {
-    return <>{children}</>;
-  }
+  const [access, setAccess] = useState(null);
+  const [accessError, setAccessError] = useState('');
 
   // For all other admin routes, apply full auth check
   const { user } = useAdminAuth();
+
+  useEffect(() => {
+    if (!user || !['admin', 'staff'].includes(user.role)) return;
+    let current = true;
+    api.get('/api/admin/access').then(({ data }) => {
+      if (current) { setAccess(data.data); setAccessError(''); }
+    }).catch((error) => {
+      if (current) { setAccess(null); setAccessError(error.response?.data?.message || 'Unable to verify admin access'); }
+    });
+    return () => { current = false; };
+  }, [user?.id, user?.role]);
 
   useEffect(() => {
     const desktopQuery = window.matchMedia('(min-width: 1024px)');
@@ -43,20 +57,29 @@ export default function AdminLayout({ children }) {
     navigation.forEach((item) => {
       router.prefetch(item.href);
     });
-  }, [router]);
+  }, [router, access]);
+
+  useEffect(() => {
+    if (!access || access.superAdmin) return;
+    if (!navigation.some((item) => pathname === item.href || pathname?.startsWith(`${item.href}/`)))
+      router.replace('/admin/workspace');
+  }, [pathname, access, router]);
 
   const handleLogout = async () => {
     try {
       // Call logout API to clear cookies
-      await fetch('/api/auth/logout', { method: 'POST' });
+      const response = await fetch('/api/auth/logout', { method: 'POST', headers: {
+        Authorization: `Bearer ${localStorage.getItem('token') || ''}`,
+      } });
+      if (!response.ok) toast.error('Local sign-in cleared; server session revocation could not be confirmed.');
     } catch (error) {
       console.error('Logout error:', error);
+      toast.error('Local sign-in cleared; server session revocation could not be confirmed.');
     }
     
     dispatch(logout());
     localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');
-    toast.success('Logged out successfully');
     
     // Reset theme to light for public pages
     localStorage.removeItem('adminTheme');
@@ -84,26 +107,46 @@ export default function AdminLayout({ children }) {
     });
   };
 
-  const navigation = [
+  const allNavigation = [
+    { name: 'Workspace', href: '/admin/workspace', icon: LayoutDashboard },
     { name: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
+    { name: 'Customers', href: '/admin/customers', icon: Users },
     { name: 'Orders', href: '/admin/orders', icon: ShoppingCart },
     { name: 'Returns', href: '/admin/returns', icon: Package },
+    { name: 'Replacements', href: '/admin/replacements', icon: Package },
     { name: 'Manufacturers', href: '/admin/manufacturers', icon: Users },
+    { name: 'Seller Reviews / Marketplace Support', href: '/admin/seller', icon: UserCheck },
+    { name: 'Support Tickets', href: '/admin/support', icon: MessageCircle },
     { name: 'Resellers', href: '/admin/resellers', icon: UserCheck },
     { name: 'Upgrade Requests', href: '/admin/reseller-upgrade-requests', icon: UserCheck },
     { name: 'Products', href: '/admin/products', icon: Package },
+    { name: 'Inventory', href: '/admin/inventory', icon: Package },
+    { name: 'Product Reviews', href: '/admin/product-reviews', icon: Star },
     { name: 'Categories', href: '/admin/categories', icon: FolderOpen },
     { name: 'Wallets', href: '/admin/wallets', icon: Wallet },
     { name: 'Withdrawals', href: '/admin/withdrawals', icon: ArrowUpRight },
     { name: 'Settlements', href: '/admin/settlements', icon: DollarSign },
+    { name: 'Payments & Reconciliation', href: '/admin/payments', icon: DollarSign },
     { name: 'Referrals', href: '/admin/referrals', icon: Award },
     { name: 'Banners', href: '/admin/banners', icon: Image },
+    { name: 'Coupons & Offers', href: '/admin/coupons', icon: Award },
+    { name: 'Homepage', href: '/admin/homepage', icon: LayoutGrid },
+    { name: 'Site Content & Legal', href: '/admin/site', icon: FolderOpen },
+    { name: 'Shipping & Return Receipts', href: '/admin/shipping', icon: Package },
     { name: 'Demand Analytics', href: '/admin/demand-analytics', icon: TrendingUp },
     { name: 'Live Chat', href: '/admin/live-chat', icon: MessageCircle },
     { name: 'Reports', href: '/admin/reports', icon: BarChart3 },
+    { name: 'Notifications', href: '/admin/notifications', icon: MessageCircle },
+    { name: 'Staff Access', href: '/admin/staff', icon: Users },
+    { name: 'Activity Logs', href: '/admin/activity', icon: BarChart3 },
     { name: 'Settings', href: '/admin/settings', icon: Settings },
   ];
-  const mobileNavigation = [
+  const permissionNames = { workspace: 'access', homepage: 'homepage-sections', seller: 'manufacturers', 'reseller-upgrade-requests': 'resellers' };
+  const navigation = allNavigation.filter((item) => {
+    const permission = permissionNames[item.href.split('/')[2]] || item.href.split('/')[2];
+    return access?.superAdmin || permission === 'access' || access?.permissions.includes(permission);
+  });
+  const mobileNavigation = user?.role === 'staff' ? navigation.slice(0, 4) : [
     { name: 'Home', href: '/admin/dashboard', icon: LayoutDashboard },
     { name: 'Orders', href: '/admin/orders', icon: ShoppingCart },
     { name: 'Products', href: '/admin/products', icon: Package },
@@ -114,6 +157,9 @@ export default function AdminLayout({ children }) {
   ))?.name || 'Skaarvi Admin';
 
   if (!user) return null; // Wait for auth check
+  if (accessError) return <div className="p-6"><p role="alert" className="text-red-600">{accessError}</p><button onClick={handleLogout} className="mt-4 rounded border p-3">Sign out</button></div>;
+  if (!access) return <p className="p-6" role="status">Verifying admin access...</p>;
+  if (!access.superAdmin && !navigation.some((item) => pathname === item.href || pathname?.startsWith(`${item.href}/`))) return null;
 
   return (
     <div className="portal-shell min-h-screen" style={{ backgroundColor: 'rgb(var(--color-surface))' }}>
@@ -130,7 +176,10 @@ export default function AdminLayout({ children }) {
         <div className="flex flex-col h-full">
           {/* Logo */}
           <div className="flex items-center justify-between h-16 px-6" style={{ borderBottom: '1px solid rgb(var(--color-border))' }}>
-            <h1 className="text-xl font-bold" style={{ color: 'rgb(var(--color-primary))' }}>Skaarvi Admin</h1>
+            <div className="flex items-center gap-2">
+              <BrandLogo className="h-8 w-8 flex-shrink-0" />
+              <h1 className="text-xl font-bold" style={{ color: 'rgb(var(--color-primary))' }}>Skaarvi Admin</h1>
+            </div>
             <button
               onClick={() => setSidebarOpen(false)}
               className="lg:hidden hover:opacity-70 transition-opacity"
@@ -195,7 +244,7 @@ export default function AdminLayout({ children }) {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate" style={{ color: 'rgb(var(--color-text))' }}>{user.email}</p>
-                <p className="text-xs" style={{ color: 'rgb(var(--color-text-secondary))' }}>Administrator</p>
+                <p className="text-xs" style={{ color: 'rgb(var(--color-text-secondary))' }}>{access.role}</p>
               </div>
             </div>
             <button

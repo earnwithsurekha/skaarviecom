@@ -3,6 +3,35 @@ const router = express.Router();
 const { authMiddleware, adminOnly } = require('../../middleware/auth');
 const { sequelize } = require('../../models');
 const { QueryTypes } = require('sequelize');
+const { randomUUID } = require('crypto');
+
+function validateFields({ name, description, imageUrl, parentId, isActive }) {
+  if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.trim().length > 100)) {
+    return 'Category name must contain 1 to 100 characters';
+  }
+  if (description !== undefined && description !== null && typeof description !== 'string') return 'Invalid description';
+  if (imageUrl !== undefined && imageUrl !== null && imageUrl !== '' &&
+      (typeof imageUrl !== 'string' || !/^(https?:\/\/|\/(?!\/))/i.test(imageUrl))) return 'Image must be an HTTP(S) URL or local path';
+  if (parentId !== undefined && parentId !== null && (typeof parentId !== 'string' || !parentId.trim())) return 'Invalid parent category';
+  if (isActive !== undefined && typeof isActive !== 'boolean') return 'Invalid category status';
+  return null;
+}
+
+async function validateParent(parentId, categoryId) {
+  if (!parentId) return null;
+  if (parentId === categoryId) return 'A category cannot be its own parent';
+  const [parent] = await sequelize.query('SELECT id, parent_id FROM categories WHERE id = :parentId', {
+    replacements: { parentId }, type: QueryTypes.SELECT,
+  });
+  if (!parent || parent.parent_id) return 'Parent must be a top-level category';
+  if (categoryId) {
+    const [children] = await sequelize.query('SELECT COUNT(*) AS total FROM categories WHERE parent_id = :categoryId', {
+      replacements: { categoryId }, type: QueryTypes.SELECT,
+    });
+    if (Number(children.total) > 0) return 'A category with subcategories cannot be moved under another category';
+  }
+  return null;
+}
 
 // @route   GET /api/admin/categories
 // @desc    Get all categories
@@ -26,7 +55,7 @@ router.get('/', authMiddleware, adminOnly, async (req, res) => {
       FROM categories c
       LEFT JOIN products p ON c.id = p.category_id AND p.deleted_at IS NULL
       GROUP BY c.id
-      ORDER BY c.name ASC
+      ORDER BY c.sort_order ASC, c.name ASC
     `, {
       type: QueryTypes.SELECT
     });
@@ -50,30 +79,34 @@ router.get('/', authMiddleware, adminOnly, async (req, res) => {
 // @access  Private (Admin)
 router.post('/', authMiddleware, adminOnly, async (req, res) => {
   try {
-    const { name, description, imageUrl, parentId, isActive = true, sortOrder = 0 } = req.body;
+    const { name, description = null, imageUrl = null, parentId = null, isActive = true, sortOrder = 0 } = req.body;
 
-    if (!name) {
-      return res.status(400).json({
-        status: 'error',
-        message: 'Category name is required',
-      });
-    }
+    const fieldError = validateFields({ name, description, imageUrl, parentId, isActive });
+    if (fieldError || name === undefined) return res.status(400).json({ status: 'error', message: fieldError || 'Category name is required' });
 
     // Generate slug from name
-    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const cleanName = name.trim();
+    const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!slug) return res.status(400).json({ status: 'error', message: 'Category name must contain letters or numbers' });
+    if (!Number.isInteger(Number(sortOrder)) || Number(sortOrder) < 0 || Number(sortOrder) > 9999) {
+      return res.status(400).json({ status: 'error', message: 'Sort order must be between 0 and 9999' });
+    }
+    const parentError = await validateParent(parentId, null);
+    if (parentError) return res.status(400).json({ status: 'error', message: parentError });
 
-    const [result] = await sequelize.query(`
-      INSERT INTO categories (name, slug, description, parent_id, image_url, is_active, sort_order, created_at, updated_at)
-      VALUES (:name, :slug, :description, :parentId, :imageUrl, :isActive, :sortOrder, NOW(), NOW())
+    const id = randomUUID();
+    await sequelize.query(`
+      INSERT INTO categories (id, name, slug, description, parent_id, image_url, is_active, sort_order, created_at, updated_at)
+      VALUES (:id, :name, :slug, :description, :parentId, :imageUrl, :isActive, :sortOrder, NOW(), NOW())
     `, {
-      replacements: { name, slug, description, parentId, imageUrl, isActive, sortOrder },
+      replacements: { id, name: cleanName, slug, description, parentId, imageUrl, isActive, sortOrder },
       type: QueryTypes.INSERT
     });
 
     res.status(201).json({
       status: 'success',
       message: 'Category created successfully',
-      data: { id: result },
+      data: { id },
     });
   } catch (error) {
     console.error('Category creation error:', error);
@@ -93,15 +126,26 @@ router.put('/:id', authMiddleware, adminOnly, async (req, res) => {
     const { id } = req.params;
     const { name, description, imageUrl, parentId, isActive, sortOrder } = req.body;
 
+    const fieldError = validateFields({ name, description, imageUrl, parentId, isActive });
+    if (fieldError) return res.status(400).json({ status: 'error', message: fieldError });
+    if (sortOrder !== undefined && (!Number.isInteger(Number(sortOrder)) || Number(sortOrder) < 0 || Number(sortOrder) > 9999)) {
+      return res.status(400).json({ status: 'error', message: 'Sort order must be between 0 and 9999' });
+    }
+    if (parentId !== undefined) {
+      const parentError = await validateParent(parentId, id);
+      if (parentError) return res.status(400).json({ status: 'error', message: parentError });
+    }
+
     // Generate slug from name if name is being updated
     const slug = name ? name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : null;
+    if (name && !slug) return res.status(400).json({ status: 'error', message: 'Category name must contain letters or numbers' });
 
     const updates = [];
     const replacements = { id };
 
     if (name) {
       updates.push('name = :name', 'slug = :slug');
-      replacements.name = name;
+      replacements.name = name.trim();
       replacements.slug = slug;
     }
     if (description !== undefined) {
