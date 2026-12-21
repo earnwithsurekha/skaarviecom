@@ -110,7 +110,7 @@ export default function CustomerLayout({ children }) {
   }, [user, mounted]);
 
   useEffect(() => {
-    if (mounted && !loading && !checkingAccess) {
+    if (mounted && !loading) {
       console.log('[Customer Layout] Redirect check - auth:', isAuthenticated, 'hasAccess:', hasCustomerAccess, 'user:', user?.email, 'error:', accessCheckError);
       
       // Skip authentication check if on login or register pages
@@ -119,10 +119,12 @@ export default function CustomerLayout({ children }) {
         return;
       }
       
-      if (!isAuthenticated) {
+      if (!isAuthenticated || !user) {
         console.log('[Customer Layout] Not authenticated, redirecting to login');
         // Don't show toast here - SessionContext or login page will handle it
         router.push(`/login/customer?redirect=${encodeURIComponent(pathname)}`);
+      } else if (checkingAccess) {
+        return;
       } else if (hasCustomerAccess === false) {
         // Only redirect if we EXPLICITLY confirmed no access (not null/undefined)
         console.log('[Customer Layout] No customer access, redirecting...');
