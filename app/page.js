@@ -180,7 +180,7 @@ export default function Home() {
             <h2 className="premium-heading text-xl font-bold text-gray-900 dark:text-white sm:text-2xl">{section.title}</h2>
             <Link href="/products" className="shrink-0 text-sm font-semibold text-[#5422A6] hover:underline dark:text-purple-300">View all</Link>
           </div>
-          <div className="grid max-w-[1020px] grid-cols-3 gap-3 sm:grid-cols-6">
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
             {categoryTree.slice(0, 6).map((category) => {
               const Icon = getCategoryIcon(category.slug);
               return (
@@ -216,7 +216,7 @@ export default function Home() {
             </Link>
           </div>
             <div tabIndex={0} role="group" aria-label={`${section.title} products, scroll to explore`}
-              className="grid grid-flow-col auto-cols-[calc((100%_-_0.75rem)/2)] gap-3 overflow-x-auto pb-3 pt-1 sm:auto-cols-[210px] lg:auto-cols-[220px]">
+              className="grid grid-flow-col auto-cols-[calc((100%_-_0.75rem)/2)] gap-3 overflow-x-auto pb-3 pt-1 sm:auto-cols-[210px] lg:auto-cols-[calc((100%_-_2.25rem)/4)] xl:auto-cols-[calc((100%_-_3rem)/5)] 2xl:auto-cols-[calc((100%_-_3.75rem)/6)]">
               {sectionProducts.map((product) => <ProductCard key={product.id} product={product} storefront />)}
             </div>
             {sectionProducts.length > 2 && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Scroll or swipe to explore more</p>}
@@ -293,7 +293,7 @@ export default function Home() {
       {navigationSection && <HomepageCategories categories={categoryTree} />}
 
       <div className="flex-1 flex overflow-x-hidden">
-        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 p-4 lg:p-8">
+        <main className="w-full min-w-0 flex-1 p-4 lg:p-6">
           {isFiltering ? (
           <>
           <div className="storefront-reveal flex items-center justify-between mb-6">
