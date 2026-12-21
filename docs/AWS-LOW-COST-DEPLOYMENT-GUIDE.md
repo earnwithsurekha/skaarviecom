@@ -235,6 +235,14 @@ These are required follow-up changes, not changes made by this guide:
 6. Configure database, JWT, email/OTP, Firebase and media settings using the actual
    environment variables referenced by the backend. Check current service code;
    do not assume names for integrations.
+   The backend image downloads the official AWS RDS CA bundle at build time to
+   `/app/certs/rds-ca.pem`. Set `DB_SSL_CA_FILE=/app/certs/rds-ca.pem` in the
+   production backend ECS task definition. Rebuild and push the backend image
+   after this Dockerfile change, then deploy a task-definition revision referencing
+   that new image; setting the variable alone does not add the file. Do not mount
+   another volume over `/app/certs` unless it contains the bundle at that path.
+   Verify the new task starts and `/api/health` returns healthy. A missing bundle
+   causes `ENOENT` before the chat migration and server startup.
 7. Ensure Docker build contexts exclude `.env` files, credentials, local uploads,
    build output and node_modules. Verify required lockfiles exist for `npm ci`.
 8. Keep images within supported Node.js and dependency versions. Test a clean

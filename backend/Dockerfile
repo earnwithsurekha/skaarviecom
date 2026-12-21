@@ -2,6 +2,11 @@ FROM public.ecr.aws/docker/library/node:20-alpine
 
 WORKDIR /app
 
+RUN apk add --no-cache ca-certificates \
+  && mkdir -p /app/certs \
+  && wget -O /app/certs/rds-ca.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem \
+  && grep -q -- '-----BEGIN CERTIFICATE-----' /app/certs/rds-ca.pem
+
 # Copy package files
 COPY package*.json ./
 
